@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """Confere se e seguro colocar o Bigode na internet.        (29/09/2026)
 
 Chamado pelo LINK_FIXO.bat antes de ligar o Tailscale Funnel.

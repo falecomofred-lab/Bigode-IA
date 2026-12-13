@@ -1,0 +1,205 @@
+{
+ "aviso": "FUNDO, NÃO EVIDÊNCIA. Cada entrada aqui é contexto verificado: definição, mecanismo, história, moldura regulatória. Serve para o redator escrever a prosa de ligação — a frase que situa o leitor antes de o dado chegar. NENHUMA entrada pode sustentar afirmação de eficácia, de segurança, número de desfecho ou recomendação de uso: isso só vem de FATO extraído de fonte, com citação. O auditor fiscaliza essa parede.",
+ "conferido_em": "2026-12-01",
+ "responsavel": "Frederico Ferreira — Venure / Projeto Soul",
+ "como_crescer": "Acrescente entradas com id novo, assunto, texto de 40 a 1200 caracteres, procedência e palavras. Rode CARREGAR_SABER.bat depois. Entrada com id repetido SUBSTITUI a anterior, então corrigir é editar e recarregar. Marque sempre=true na entrada que vale para QUALQUER tema (tom, limites, metodologia); ela entra em todo artigo sem depender de casar palavra.",
+ "entradas": [
+  {
+   "id": "ecs-definicao",
+   "assunto": "O que é o sistema endocanabinoide",
+   "texto": "O sistema endocanabinoide é um conjunto de receptores, moléculas sinalizadoras produzidas pelo próprio corpo e enzimas que as constroem e degradam. Seus dois receptores mais estudados são o CB1, abundante no sistema nervoso central, e o CB2, mais presente em células do sistema imune e em tecidos periféricos. Os canabinoides da planta agem nesse sistema que já existia antes de qualquer contato com a Cannabis — é por isso que uma substância vegetal consegue interferir em processos tão diferentes entre si, como dor, apetite, sono e resposta inflamatória. Dizer que o sistema 'regula a homeostase' é uma simplificação: ele participa de muitos ajustes finos, e participar não é comandar.",
+   "palavras": [
+    "endocanabinoide",
+    "CB1",
+    "CB2",
+    "receptor",
+    "homeostase",
+    "mecanismo"
+   ],
+   "procedencia": "Farmacologia básica consolidada em livro-texto; não é achado de um estudo único.",
+   "url": ""
+  },
+  {
+   "id": "thc-cbd-diferenca",
+   "assunto": "Por que THC e CBD não são a mesma conversa",
+   "texto": "THC e CBD são os dois canabinoides mais estudados da Cannabis, e confundi-los é a origem de boa parte da desinformação sobre o tema. O THC (delta-9-tetra-hidrocanabinol) se liga diretamente ao receptor CB1 e é o responsável pelo efeito psicoativo da planta — e também pelos efeitos adversos mais comuns de sedação, tontura e alteração de percepção. O CBD (canabidiol) não produz esse efeito psicoativo e age de maneira mais indireta, inclusive modulando a ação do próprio THC. Por isso evidência sobre um dos dois não se transfere para o outro, nem para a planta inteira: um produto de espectro completo, um isolado de CBD e o THC sintético são três coisas farmacologicamente distintas.",
+   "palavras": [
+    "THC",
+    "CBD",
+    "canabidiol",
+    "psicoativo",
+    "isolado",
+    "espectro"
+   ],
+   "procedencia": "Farmacologia consolidada; distinção padrão na literatura de canabinoides.",
+   "url": ""
+  },
+  {
+   "id": "sinteticos-vs-planta",
+   "assunto": "Dronabinol, nabilona e a planta não são a mesma coisa",
+   "texto": "Parte dos medicamentos canabinoides aprovados por agências reguladoras não vem da planta. O dronabinol é THC sintético; a nabilona é um análogo sintético do THC. São moléculas isoladas, com dose definida e via oral, e não podem ser chamadas de produtos de cânhamo nem tratadas como equivalentes da flor de Cannabis — que é uma mistura de centenas de compostos em proporções variáveis. Essa distinção importa na leitura de qualquer estudo: um ensaio com dronabinol oral não diz o que aconteceria com extrato de espectro completo, e vice-versa.",
+   "palavras": [
+    "dronabinol",
+    "nabilona",
+    "sintetico",
+    "canhamo",
+    "flor",
+    "extrato"
+   ],
+   "procedencia": "Classificação farmacológica dos produtos; verificável nas bulas e nos registros das agências.",
+   "url": ""
+  },
+  {
+   "id": "cinv-contexto",
+   "assunto": "Náusea e vômito induzidos por quimioterapia: por que o tema é antigo",
+   "texto": "A náusea e o vômito induzidos por quimioterapia foram, por décadas, um dos efeitos adversos mais temidos do tratamento oncológico, ao ponto de levar pacientes a interromper o tratamento. Foi nesse cenário — anos 1970 e 1980, antes do surgimento dos antieméticos modernos — que os canabinoides foram investigados e aprovados para essa indicação. A chegada dos antagonistas de receptor de serotonina, como a ondansetrona, nos anos 1990, mudou o padrão de cuidado. Isso cria uma dificuldade de leitura que vale explicitar em qualquer texto sobre o assunto: boa parte dos ensaios com canabinoides nessa indicação comparou-os a medicamentos que hoje não são mais a primeira escolha, e não aos antieméticos atuais.",
+   "palavras": [
+    "nausea",
+    "vomito",
+    "quimioterapia",
+    "ondansetrona",
+    "antiemetico",
+    "oncologia",
+    "historia"
+   ],
+   "procedencia": "História terapêutica da oncologia de suporte; cronologia verificável nas datas de aprovação dos fármacos.",
+   "url": ""
+  },
+  {
+   "id": "hierarquia-evidencia",
+   "assunto": "Como se lê a força de um estudo",
+   "texto": "Nem todo estudo pesa igual, e explicar isso ao leitor é parte de educar. No topo estão as revisões sistemáticas e metanálises, que reúnem e avaliam criticamente vários ensaios. Depois vêm os ensaios clínicos randomizados e controlados por placebo, em que o sorteio dos grupos reduz a chance de o resultado vir de diferença entre os participantes. Abaixo, os estudos observacionais, que descrevem o que acontece sem intervir e por isso mostram associação, não causa. Na base, os relatos de caso — úteis para levantar hipótese, insuficientes para sustentar conclusão — e os estudos pré-clínicos, feitos em animais ou em laboratório, que não se traduzem automaticamente para pessoas.",
+   "palavras": [
+    "evidencia",
+    "revisao",
+    "sistematica",
+    "randomizado",
+    "observacional",
+    "relato",
+    "preclinico",
+    "metodologia"
+   ],
+   "procedencia": "Hierarquia de evidência padrão da medicina baseada em evidências.",
+   "url": "",
+   "sempre": true
+  },
+  {
+   "id": "vies-e-limitacao",
+   "assunto": "O que significa 'risco de viés'",
+   "texto": "Quando uma revisão diz que os estudos incluídos tinham risco de viés, ela não está acusando ninguém de má-fé: está apontando falhas de desenho que podem ter inclinado o resultado. As mais comuns são a falta de ocultação de quem recebeu o quê, a perda de participantes ao longo do acompanhamento e o acompanhamento curto demais para ver o que interessa. Um resultado favorável vindo de estudos com risco alto de viés não é um resultado falso — é um resultado que ainda não está firme. Essa diferença é o que separa um texto educativo honesto de uma promessa.",
+   "palavras": [
+    "vies",
+    "limitacao",
+    "ocultacao",
+    "alocacao",
+    "perda",
+    "seguimento",
+    "incerteza"
+   ],
+   "procedencia": "Conceitos padrão de avaliação crítica de ensaios clínicos.",
+   "url": "",
+   "sempre": true
+  },
+  {
+   "id": "rdc-1015-contexto",
+   "assunto": "A moldura regulatória brasileira depois da RDC nº 1.015/2026",
+   "texto": "No Brasil, produtos de Cannabis para uso medicinal passaram por mudança regulatória recente: a RDC nº 1.015/2026 revogou a RDC nº 327/2019, que havia criado a categoria de 'produto de Cannabis' e o regime de autorização sanitária. Qualquer texto que apresente a RDC nº 327/2019 como norma vigente está desatualizado. Vale lembrar a distinção que confunde o leitor com mais frequência: autorização sanitária de produto, importação para paciente específico e autorização judicial para cultivo são três caminhos diferentes, com requisitos diferentes, e não se substituem.",
+   "palavras": [
+    "RDC",
+    "1015",
+    "327",
+    "ANVISA",
+    "regulamentacao",
+    "autorizacao",
+    "sanitaria",
+    "importacao"
+   ],
+   "procedencia": "Base legal conferida do projeto (soul_config/base_legal.json). Confirmar sempre contra a base antes de publicar.",
+   "url": ""
+  },
+  {
+   "id": "proibicionismo-brasil",
+   "assunto": "As raízes da proibição no Brasil",
+   "texto": "A proibição da maconha no Brasil não começou num laboratório nem num parecer técnico: começou em posturas municipais do século XIX e se consolidou no início do século XX num discurso que associava a planta à população negra e a práticas de origem africana. A historiografia do tema mostra a imprensa e parte da medicina legal da época construindo essa associação antes de qualquer evidência de dano. Entender isso não é um comentário lateral: é o que explica por que, até hoje, a discussão brasileira sobre cannabis carrega uma carga moral que o debate técnico não explica sozinho.",
+   "palavras": [
+    "proibicionismo",
+    "historia",
+    "brasil",
+    "imprensa",
+    "racismo",
+    "politica",
+    "drogas",
+    "maconha"
+   ],
+   "procedencia": "Historiografia brasileira da política de drogas. Em artigo publicado, sustentar com fonte histórica citada.",
+   "url": ""
+  },
+  {
+   "id": "terpenos-o-que-sao",
+   "assunto": "O que são terpenos, e o que ainda não se sabe sobre eles",
+   "texto": "Terpenos são compostos voláteis responsáveis pelo aroma de muitas plantas, inclusive da Cannabis, e variam conforme genética, manejo de cultivo, momento de colheita e forma de secagem. É daí que vem o perfil de cheiro característico de cada variedade. A ideia de que a combinação de terpenos e canabinoides produziria um efeito conjunto maior que o de cada um isolado é uma hipótese discutida na literatura, não um fato estabelecido — e um texto educativo sério apresenta isso como hipótese, nomeando que a evidência em pessoas ainda é limitada.",
+   "palavras": [
+    "terpeno",
+    "terpenos",
+    "aroma",
+    "perfil",
+    "cultivo",
+    "colheita",
+    "secagem",
+    "variedade"
+   ],
+   "procedencia": "Química de produtos naturais; o estado da hipótese do efeito conjunto é descrito como aberto na literatura.",
+   "url": ""
+  },
+  {
+   "id": "fotoperiodo-cultivo",
+   "assunto": "Fotoperíodo e o ciclo da planta",
+   "texto": "A Cannabis é, na maioria das variedades, uma planta de dias curtos: a redução do número de horas de luz é o sinal que desencadeia a passagem da fase vegetativa para a floração. É por isso que o controle do fotoperíodo é a ferramenta central do cultivo em ambiente fechado, e por que variedades autoflorescentes — que florescem por idade, não por luz — mudam toda a lógica de manejo. Luz, substrato, nutrição mineral e água não agem isolados: alterar um muda a resposta aos outros, o que torna difícil atribuir a um único fator o que se observa no resultado final.",
+   "palavras": [
+    "fotoperiodo",
+    "luz",
+    "floracao",
+    "vegetativa",
+    "autoflorescente",
+    "cultivo",
+    "substrato",
+    "nutricao"
+   ],
+   "procedencia": "Fisiologia vegetal consolidada sobre plantas de dias curtos.",
+   "url": ""
+  },
+  {
+   "id": "leitor-do-soul",
+   "assunto": "Para quem o Projeto Soul escreve",
+   "texto": "O leitor do Soul é um adulto interessado e não especialista: pode ser paciente, familiar de paciente, cultivador, estudante ou profissional de saúde buscando se atualizar fora da sua área. Ele não precisa que o texto seja simplificado ao ponto de perder precisão, e não aceita jargão sem explicação. O que ele mais precisa é da informação que costuma faltar: o que se sabe, com que firmeza se sabe, e o que ainda não se sabe. Um texto que entrega certeza onde há dúvida falha com esse leitor mesmo quando cada frase isolada está correta.",
+   "palavras": [
+    "leitor",
+    "publico",
+    "educacao",
+    "linguagem",
+    "tom",
+    "soul"
+   ],
+   "procedencia": "Definição editorial do Projeto Soul, do Frederico.",
+   "url": "",
+   "sempre": true
+  },
+  {
+   "id": "o-que-nao-dizer",
+   "assunto": "O que um texto de saúde não pode fazer",
+   "texto": "Conteúdo educativo sobre cannabis medicinal não indica dose, não recomenda produto, não promete cura e não substitui consulta. A razão não é apenas jurídica: o leitor que chega a um texto desses frequentemente está diante de uma decisão difícil, às vezes sobre a própria doença ou de alguém próximo, e merece informação que o ajude a conversar com quem o acompanha — não uma orientação vinda de quem não o examinou. Relatar a dose usada num estudo, citando a fonte, é descrever evidência; sugerir ao leitor o que tomar é outra coisa.",
+   "palavras": [
+    "dose",
+    "recomendacao",
+    "cura",
+    "seguranca",
+    "responsabilidade",
+    "etica",
+    "limite"
+   ],
+   "procedencia": "Regra editorial do Projeto Soul e exigência de conteúdo de saúde.",
+   "url": "",
+   "sempre": true
+  }
+ ]
+}

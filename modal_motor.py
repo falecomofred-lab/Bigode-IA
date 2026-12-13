@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """O MOTOR DO BIGODE NA MODAL — llama.cpp numa placa de verdade
 Venure · venure.com.br · 14/09/2026
 
@@ -204,7 +205,12 @@ app = modal.App(APP, image=imagem)
     #   viraria um container que sobe, tenta carregar, estoura a memória da
     #   placa e morre -- em loop, cobrando, sem dizer que o problema era
     #   tamanho. O .get mantém L4 para quem não declarou nada.
-    gpu=_P.get("placa", "L4"),
+    # PLACAS RESERVA (24/11): em 24/11 o motor ficou 9 MINUTOS na fila
+    # esperando uma L4 livre. O Qwen 7B (4,7 GB) cabe em A10 e T4 tambem,
+    # entao a Modal tenta L4, depois A10, depois T4, nessa ordem.
+    # Perfis grandes (L40S, A100) continuam com a placa unica deles.
+    gpu=(["L4", "A10", "T4"] if _P.get("placa", "L4") == "L4"
+         else _P.get("placa")),
     volumes={MODELOS: volume},
     secrets=[modal.Secret.from_name("bigode-token")],
     timeout=60 * 60,

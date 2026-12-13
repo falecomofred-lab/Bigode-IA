@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """O DESENHISTA PARA A PIPI   -   celula 8-C
 
 Publica o ComfyUI (porta 8188) para a Pipi IA, que roda no Windows do Fred.

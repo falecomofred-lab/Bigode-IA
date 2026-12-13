@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """OS MOTORES QUE EXISTEM NA MODAL — só a tabela, sem nenhuma dependência
 Venure · venure.com.br · 18/09/2026
 
@@ -61,6 +62,77 @@ PERFIS = {
     #      comercial, mas com restricoes que o Apache nao tem. Para
     #      escrever codigo seu, tranquilo. Vale ler antes de embutir a
     #      saida dele em produto que voce vende.
+    # ══════════════════════════════════════════════════════════════════
+    # O REDATOR                                            (01/12/2026)
+    # ══════════════════════════════════════════════════════════════════
+    #
+    #   POR QUE ESTE PERFIL NASCEU
+    #       O Projeto Soul estava escrevendo artigos científicos em
+    #       português com o perfil "conversa" -- que é o Qwen2.5-CODER.
+    #       Um modelo de código escrevendo prosa de medicina e de direito.
+    #
+    #       Isso explica, de uma vez, as duas reclamações do Fred: o
+    #       texto com "cara de IA" e o redator que delira. Um modelo de
+    #       código não tem leitura de humanidades nem fluência de
+    #       português para sustentar 1.200 palavras sobre farmacologia;
+    #       ele preenche o vazio com a forma do texto, e a forma sem o
+    #       conteúdo é exatamente o que o leitor chama de "cara de IA".
+    #
+    #       Nenhum reforço de prompt conserta isso. O prompt já pede
+    #       texto humanizado, já proíbe superlativo, já exige citação. O
+    #       limite é do modelo.
+    #
+    #   POR QUE 32B DENSO E NÃO O MoE DE 30B
+    #       O Qwen3-30B-A3B ativa ~3B por token: fica rápido e barato, e
+    #       a prosa melhora em relação ao coder. Mas prosa é justamente
+    #       onde a densidade pesa. O Fred pediu qualidade de hub de
+    #       educação; o degrau de qualidade vale a placa maior.
+    #
+    #   POR QUE Q4_K_M E NÃO Q5 OU Q6
+    #       Q4_K_M = 19.762.150.048 B (conferido em 01/12 pela API do HF,
+    #       repositório unsloth/Qwen3-32B-GGUF, apache-2.0, gated: false).
+    #       Numa L40S de 48 GB sobram ~28 GB para a janela de 32k e para
+    #       o cache. Q6 (26,9 GB) também caberia, mas o ganho de
+    #       qualidade de Q4_K_M para Q6 é pequeno perto de 7 GB a mais
+    #       guardados e lidos a cada arranque frio.
+    #
+    #   O QUE CUSTA, SEM ENFEITE
+    #       L40S é cobrada por segundo LIGADA, não por palavra. Com
+    #       scaledown_window de 5 min, um artigo do Soul (busca de fontes
+    #       + extração + redação + duas rodadas de auditoria) deve ficar
+    #       entre US$ 0,15 e US$ 0,30. O Volume guarda ~20 GB, e isso é
+    #       cobrado por mês mesmo com o app parado. Se parar de usar:
+    #           python -m modal volume delete bigode-modelos-redator
+    #
+    #   ELE É UM MODELO PENSANTE -- E ISSO É UMA ARMADILHA
+    #       O template do Qwen3 abre <think>...</think> antes de
+    #       responder. Para o Soul isso quebraria DUAS coisas: o
+    #       `_json()` do soul_antialucinacao, que procura a primeira
+    #       chave `{` e acharia uma dentro do raciocínio; e o
+    #       `max_tokens`, que o raciocínio consumiria inteiro antes de
+    #       escrever uma linha do artigo.
+    #
+    #       Não resolvi isso com bandeira nova no llama-server. Bandeira
+    #       que o binário da imagem não conhece mata o contêiner no
+    #       arranque, e o sintoma é HTTP 503 -- o mesmo erro que já fez
+    #       republicar a coisa errada em 20/09. A desativação vai pelo
+    #       CORPO do pedido (`chat_template_kwargs`), que o template lê,
+    #       e o `modal_cliente.py` ainda apaga qualquer <think> que
+    #       escape. Duas defesas, nenhuma delas capaz de derrubar o app.
+    "redator": {
+        "app": "bigode-redator",
+        "repo": "unsloth/Qwen3-32B-GGUF",
+        "arquivo": "Qwen3-32B-Q4_K_M.gguf",
+        "janela": 32768,
+        "placa": "L40S",
+        "nota": "Qwen3 32B · Apache 2.0 · o redator do Soul",
+        # Lido pelo modal_cliente.py, não pelo llama-server.
+        "sem_pensamento": True,
+        # Não existe cópia deste modelo no disco do Fred, e nem deve: são
+        # 20 GB que a máquina dele não roda. A tela precisa saber disso
+        # para mostrar o cartão mesmo sem achar o .gguf em pasta nenhuma.
+        "so_na_placa": True,
+    },
     "codigo": {
         "app": "bigode-coder",
         "repo": "bartowski/DeepSeek-Coder-V2-Lite-Instruct-GGUF",

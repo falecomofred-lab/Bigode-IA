@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """APONTAR O BIGODE PARA O MOTOR DA MODAL
 
 Rode NO SEU WINDOWS, na pasta do Cerebro:
@@ -98,10 +99,37 @@ def main():
     #   tela, para conversa com assistente, para captura. Tres tokens do
     #   Fred tiveram de ser revogados nesta semana por esse caminho.
     #   getpass nao ecoa: o que nao aparece nao vaza.
-    token = getpass.getpass("  token (nao aparece ao digitar) > ").strip()
+    #
+    # ── POR QUE O AMBIENTE VEM ANTES DO getpass ──────────────── (04/10)
+    #
+    #   O getpass no Windows nao usa a linha de comando do console: ele le
+    #   caractere por caractere com msvcrt.getwch(). Nesse modo o Ctrl+V
+    #   NAO cola -- chega como o caractere de controle \x16, invisivel e
+    #   silencioso. O token viajava com um caractere de controle dentro e o
+    #   llama-server devolvia 401 "Invalid API Key", que parece segredo
+    #   errado na Modal. Duas rodadas inteiras de `secret create` +
+    #   `app stop` + `deploy` foram gastas consertando a coisa errada.
+    #
+    #   Com BIGODE_TOKEN no ambiente ninguem digita e ninguem cola. O valor
+    #   tambem nao aparece na tela, que era a razao do getpass existir.
+    #
+    token = (os.environ.get("BIGODE_TOKEN") or "").strip()
+    if token:
+        print("  token lido de BIGODE_TOKEN (ninguem digitou nada).")
+    else:
+        token = getpass.getpass("  token (nao aparece ao digitar) > ").strip()
     if not token:
         raise SystemExit(
             "\n  Sem token nao da: o endereco e publico e o credito e seu.\n")
+
+    # O 401 tem de acusar isto aqui, nao depois de dois minutos de placa.
+    sujos = [c for c in token if ord(c) < 32 or ord(c) == 127]
+    if sujos:
+        raise SystemExit(
+            "\n  O token tem %d caractere(s) de controle dentro (codigo %s).\n"
+            "  Isso e Ctrl+V no getpass, que no Windows nao cola.\n"
+            "  Use:  $env:BIGODE_TOKEN = '<a senha>'  antes de rodar.\n"
+            % (len(sujos), ", ".join(str(ord(c)) for c in sujos)))
 
     print()
     print("  Acordando a placa. O container frio leva de 30s a 2 min.")

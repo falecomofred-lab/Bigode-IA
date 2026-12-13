@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """LIGAR O BIGODE   -   celula 7
 
 Sobe o cerebro.py na porta 7000 e ajusta a configuracao para o Linux.

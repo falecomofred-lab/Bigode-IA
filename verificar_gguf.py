@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Venure.com.br - Tecnologia
 """Verifica GGUF sem carregar o modelo inteiro na memória.
 
 Uso:
@@ -12,13 +13,17 @@ compatíveis com llama.cpp; GGUF de difusão pode passar no cabeçalho e ainda n
 ser executável por llama.cpp.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, json, os, struct, subprocess, sys, time
+import argparse, csv, hashlib, json, os, re, struct, subprocess, sys, time
 from pathlib import Path
 
 DEFAULT_ROOTS = [
     r"G:\Outros computadores\USB e dispositivos externos\Pen IA\IA Imagem",
     r"G:\Outros computadores\USB e dispositivos externos\Pen IA",
 ]
+FILE_TYPES = {0: 'F32', 1: 'F16', 2: 'Q4_0', 3: 'Q4_1', 7: 'Q8_0',
+              8: 'Q5_0', 9: 'Q5_1', 10: 'Q2_K', 11: 'Q3_K_S',
+              12: 'Q3_K_M', 13: 'Q3_K_L', 14: 'Q4_K_S',
+              15: 'Q4_K_M', 16: 'Q5_K_S', 17: 'Q5_K_M', 18: 'Q6_K'}
 
 class ParseError(Exception): pass
 class Reader:
@@ -65,7 +70,7 @@ def sha256(path, chunk=8*1024*1024):
     return h.hexdigest()
 
 def inspect(path):
-    result={'arquivo':str(path),'nome':path.name,'tamanho_bytes':path.stat().st_size,'status':'ERRO','tipo':'desconhecido','arquitetura':'','erro':'','sha256':''}
+    result={'arquivo':str(path),'nome':path.name,'tamanho_bytes':path.stat().st_size,'status':'ERRO','tipo':'desconhecido','arquitetura':'','file_type':None,'quantizacao':'','erro':'','sha256':''}
     try:
         with path.open('rb') as f:
             r=Reader(f,path.stat().st_size)
@@ -74,10 +79,11 @@ def inspect(path):
             result.update({'versao':version,'tensors':tensors,'metadados':kvs})
             if version not in (1,2,3): raise ParseError(f'versão GGUF não suportada: {version}')
             if tensors>10_000_000 or kvs>1_000_000: raise ParseError('contagens incompatíveis com um arquivo GGUF normal')
-            arch=''; keys=[]
+            arch=''; file_type=None; keys=[]
             for _ in range(kvs):
                 key=r.string(); typ=r.u32(); value=r.value(typ); keys.append(key)
                 if key.endswith('.architecture') or key=='general.architecture': arch=str(value)
+                if key == 'general.file_type': file_type=value
             infos=[]
             for _ in range(tensors):
                 name=r.string(); dims=r.u32()
@@ -90,6 +96,15 @@ def inspect(path):
             if infos and any(off > path.stat().st_size-data_base for _,_,_,off in infos):
                 raise ParseError('offset de tensor aponta além do tamanho do arquivo')
             result['arquitetura']=arch
+            result['file_type']=file_type
+            try:
+                result['quantizacao']=FILE_TYPES.get(int(file_type), str(file_type or ''))
+            except (TypeError, ValueError):
+                result['quantizacao']=str(file_type or '')
+            if not result['quantizacao']:
+                achado=re.search(r'(Q\d[_A-Z0-9]*|F16|BF16|IQ\d[_A-Z0-9]*)',path.name,re.I)
+                result['quantizacao']=achado.group(1).upper() if achado else ''
+            result['mmproj']=('mmproj' in path.name.lower())
             result['tipo']='imagem/difusão' if any(x in arch.lower() for x in ('flux','sdxl','stable','diffusion','dit')) else 'texto/llama ou outro'
             result['status']='OK_ESTRUTURA'
             result['bytes_cabecalho']=r.pos
@@ -138,7 +153,7 @@ def main():
     report['resumo']['carga_ok']=sum(x.get('teste_carga',{}).get('status')=='OK_CARGA' for x in rows)
     Path(args.out).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     with Path(args.out).with_suffix('.csv').open('w',newline='',encoding='utf-8-sig') as f:
-        fields=['arquivo','tipo','tamanho_bytes','versao','tensors','metadados','status','erro','sha256','teste_carga']; w=csv.DictWriter(f,fieldnames=fields); w.writeheader()
+        fields=['arquivo','tipo','arquitetura','file_type','quantizacao','mmproj','tamanho_bytes','versao','tensors','metadados','status','erro','sha256','teste_carga']; w=csv.DictWriter(f,fieldnames=fields); w.writeheader()
         for x in rows:
             y=dict(x); y['teste_carga']=y.get('teste_carga',{}).get('status',''); w.writerow({k:y.get(k,'') for k in fields})
     print(json.dumps(report['resumo'],ensure_ascii=False))

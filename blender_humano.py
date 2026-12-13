@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 BLENDER HUMANO - pessoa realista a partir de uma ficha JSON         (28/09)
 

@@ -25,6 +25,32 @@ verificado. Não repita.
 
 Raiz: `G:\Meu Drive\projetos\`
 
+### A plataforma em si (atualizado em 04/10/2026)
+
+| O quê | Caminho |
+|---|---|
+| **Bigode IA — em uso** | `G:\Meu Drive\projetos\Bigode 2\Cerebro` |
+| **Pipi IA — em uso** | `G:\Meu Drive\projetos\Bigode 2\Pipi IA` |
+| Bigode — versão anterior | `G:\Meu Drive\projetos\Cerebro` |
+| Modelos de IA (texto e imagem) | `C:\Bigode-Modelos` |
+| Modelos antigos | `G:\Outros computadores\USB e dispositivos externos\Pen IA` |
+
+A versão que roda de verdade é a **Bigode 2**. Se o Fred falar do Bigode, da
+Pipi, de uma tela, de um `.py` da plataforma — é lá. A pasta `Cerebro` solta na
+raiz é a geração anterior: serve de consulta, não de alvo de edição.
+
+> Esta tabela já esteve errada: dizia que a cópia real ficava em `D:\Cerebro`,
+> um caminho que não existe mais. Caminho escrito em manual envelhece; se o que
+> você encontrar não bater com o que está aqui, acredite no disco e avise.
+
+### Projetos com PROJETO.md (leia antes de descrever)
+
+`lucas_garage`, `Guss`, `look_carol`, `Venure`, `GolCam`, `caa_v3`, `ai-hub`,
+`chatbot-Seclar`, `Seclar`, `sabor_prosa_emporio_v2`, `carteira2026`.
+
+Nesses onze, a descrição está escrita pelo próprio Fred. Abrir o `PROJETO.md`
+custa uma chamada de ferramenta e vale mais que qualquer suposição sua.
+
 ## Os projetos que importam
 
 **carteira2026** — 84 arquivos · Python + HTML
@@ -51,9 +77,9 @@ Laboratório de conteúdo/tendências. Tem `.snapshots` e arquivos de trend.
 **GolCam** — 77 arquivos · Python + HTML
 Futebol / captura de vídeo. Relacionado a `Editor Futebol` e `video_engine`.
 
-**Cerebro** — 71 arquivos · Python
-É o próprio Bigode IA — esta plataforma. A cópia que roda de verdade está no
-pendrive (`D:\Cerebro`), não no Drive.
+**Cerebro** — a geração ANTERIOR do Bigode. A que roda hoje é a `Bigode 2`
+(ver a tabela no começo deste manual). Use esta pasta só para consultar como
+algo era antes; não edite aqui achando que está mexendo no Bigode em uso.
 
 **Venure** — 69 arquivos · Python + HTML
 O site e os materiais da Venure (venure.com.br).

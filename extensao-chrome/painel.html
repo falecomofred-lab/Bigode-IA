@@ -2,10 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="venure.css">
 <style>
 :root{--bg:#0A0C11;--sup:#11141B;--sup2:#161A23;--linha:#1D222C;--linha2:#2A313E;
       --txt:#ECEFF4;--txt2:#A3ACBB;--mudo:#6E7889;--fraco:#4B5464;
-      --ac:#9DC08B;--ac2:#F2EAD8;--ok:#34D399;--alerta:#FBBF24;--erro:#F87171}
+      --ac:#9DC08B;--neon:#5EEAD4;--vidro-ext:rgba(10,12,17,.75);
+      --vidro-ext-borda:rgba(94,234,212,.15);--ac2:#F2EAD8;
+      --ok:#34D399;--alerta:#FBBF24;--erro:#F87171}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:var(--bg);color:var(--txt);display:flex;flex-direction:column;
@@ -55,18 +59,21 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
   -webkit-mask-image:radial-gradient(88% 74% at 50% 46%,transparent 26%,#000 80%)}
 .tela{position:relative;z-index:1}
 
-.cartao{background:rgba(22,26,35,.6);
-        -webkit-backdrop-filter:blur(18px) saturate(1.28);
-        backdrop-filter:blur(18px) saturate(1.28);
-        border:1px solid rgba(157,192,139,.16);border-radius:16px;
+.cartao{background:var(--vidro-ext);-webkit-backdrop-filter:blur(16px);
+        backdrop-filter:blur(16px);border:1px solid var(--vidro-ext-borda);border-radius:16px;
         padding:20px 18px;position:relative;overflow:hidden;
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.06),
+        box-shadow:inset 0 1px 0 var(--vidro-luz,rgba(255,255,255,.05)),
+                   inset 0 -14px 26px -18px rgba(0,0,0,.55),
                    0 18px 44px rgba(0,0,0,.45)}
-.cartao::before{content:"";position:absolute;top:0;left:16%;right:16%;height:1px;
-  background:linear-gradient(90deg,transparent,rgba(94,234,212,.7),transparent)}
 .cartao>*{position:relative}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .cartao{background:var(--sup)}
+}
+@media(max-width:380px){
+  .tela{padding:18px 14px}
+  .cartao{padding:16px 14px}
+  .topo{margin-bottom:16px}
+  .dica{font-size:11px}
 }
 .campo{margin-bottom:13px}
 .campo label{display:block;font-size:12px;font-weight:600;margin-bottom:6px}
@@ -98,8 +105,12 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
             color:#7EE2BC}
 .recado.espera{background:var(--sup2);border:1px solid var(--linha2);color:var(--txt2)}
 
-.rodape{margin-top:auto;padding-top:22px;text-align:center;font-size:9.5px;
-        letter-spacing:1.5px;color:#3C4453;font-weight:600;text-transform:uppercase}
+.rodape-venure{margin-top:auto;padding-top:22px;text-align:center;font-size:11px;
+        letter-spacing:.4px;color:#6E7889;font-weight:400}
+.rodape-venure a{color:inherit;text-decoration:none}
+.rodape-venure a:hover{color:var(--neon);text-decoration:underline}
+.rodape-iframe{display:none;flex:none;margin:0;padding:4px 0;font-size:10px}
+body.dentro .rodape-iframe{display:block}
 
 .dica{margin-top:16px;font-size:11.5px;color:var(--fraco);line-height:1.65}
 .dica code{background:var(--sup2);border:1px solid var(--linha);padding:2px 6px;
@@ -126,7 +137,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
     <p>Este acesso é só desta extensão.<br>Use o mesmo e-mail e senha do Bigode.</p>
   </div>
 
-  <div class="cartao">
+  <div class="cartao vidro vidro-forte vidro-toque">
     <div class="campo">
       <label for="email">E-mail</label>
       <input id="email" type="email" placeholder="seu@email.com"
@@ -156,8 +167,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
     <button class="bt fraco" id="btEndereco" style="margin-top:11px;padding:9px;
       font-size:12.5px">Mudar o endereço</button>
   </div>
-
-  <div class="rodape">venure.com.br · tecnologia própria</div>
+  <footer class="rodape-venure"><p><a href="https://venure.com.br" target="_blank" rel="noopener">Venure.com.br - Tecnologia</a></p></footer>
 </div>
 
 <!-- ===== BIGODE IA DESLIGADO ===== -->
@@ -184,7 +194,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
     <h1>Bigode IA desligado</h1>
     <p>Abra o <b>BIGODE.bat</b> no computador<br>e espere ele dizer que está pronto.</p>
   </div>
-  <div class="cartao">
+  <div class="cartao vidro vidro-forte vidro-toque">
     <div style="font-size:12.5px;color:var(--txt2);line-height:1.7">
       Tentando alcançar<br><code id="alvoOff"
         style="color:var(--ac);font:12px ui-monospace,Consolas,monospace">—</code>
@@ -193,9 +203,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
     <button class="bt" id="btTentar" style="margin-top:14px">Tentar de novo</button>
     <button class="bt fraco" id="btOpcoes2" style="margin-top:9px">Mudar o endereço</button>
   </div>
-  <div class="rodape">venure.com.br · tecnologia própria</div>
+  <footer class="rodape-venure"><p><a href="https://venure.com.br" target="_blank" rel="noopener">Venure.com.br - Tecnologia</a></p></footer>
 </div>
 
 <script src="painel.js"></script>
+<footer class="rodape-venure rodape-iframe"><p><a href="https://venure.com.br" target="_blank" rel="noopener">Venure.com.br - Tecnologia</a></p></footer>
 </body>
 </html>

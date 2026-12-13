@@ -1,15 +1,56 @@
+# Venure.com.br - Tecnologia
 """Cliente mínimo do endpoint Modal do Bigode IA.
 
 O endpoint remoto recebe o mesmo conjunto de mensagens usado pelo Bigode, mas
 retorna uma resposta JSON normalizada. O cliente não guarda nem imprime tokens.
 """
 import json
+import re
 import urllib.error
 import urllib.request
 
 
 class ModalError(RuntimeError):
     pass
+
+
+# ══════════════════════════════════════════════════════════════════════
+# MODELO PENSANTE                                          (01/12/2026)
+# ══════════════════════════════════════════════════════════════════════
+#
+#   O perfil "redator" (Qwen3 32B) abre <think>...</think> antes de
+#   responder. Quem chama espera texto ou JSON; o raciocínio no meio
+#   quebra as duas leituras -- e no Soul quebra calado, porque o
+#   `_json()` acha uma chave `{` dentro do pensamento e devolve lixo.
+#
+#   Duas defesas, nesta ordem:
+#
+#     1. PEDIR PARA NÃO PENSAR. O template do Qwen3 lê
+#        `enable_thinking`. Mandar isso no CORPO do pedido (e não como
+#        bandeira do llama-server) não tem como derrubar o contêiner:
+#        servidor que não conhece o campo simplesmente o ignora.
+#
+#     2. APAGAR O QUE ESCAPAR. Se o servidor ignorou, o pensamento vem.
+#        Aqui ele é removido antes de qualquer um ver.
+#
+#   A segunda existe porque a primeira depende do servidor obedecer, e
+#   "depende de obedecer" não é garantia. Com as duas, o pior caso é
+#   gastar tokens pensando -- não entregar pensamento como artigo.
+_PENSAMENTO = re.compile(r"<think\b[^>]*>.*?</think\s*>", re.S | re.I)
+
+
+def sem_pensamento(texto: str) -> str:
+    """Tira os blocos de raciocínio e também um <think> que ficou aberto.
+
+    O segundo caso acontece de verdade: quando o `max_tokens` acaba no
+    meio do raciocínio, vem `<think>` sem o fechamento. Devolver isso
+    seria pior do que devolver vazio, porque parece resposta.
+    """
+    limpo = _PENSAMENTO.sub("", str(texto or ""))
+    aberto = re.search(r"<think\b[^>]*>", limpo, re.I)
+    if aberto:
+        limpo = limpo[:aberto.start()]
+    return limpo.strip()
 
 
 def configurado(cfg):
@@ -33,6 +74,10 @@ def gerar(cfg, mensagens, temperatura=0.45, max_tokens=1200, timeout=1800):
         "max_tokens": int(max_tokens),
         "stream": False,
     }
+    # Desliga o raciocínio do Qwen3 quando o perfil ativo é pensante.
+    # Ver o bloco MODELO PENSANTE no cabeçalho.
+    if _perfil_pensante(modal):
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     token = (modal.get("token") or "").strip()
     headers = {"Content-Type": "application/json"}
     if token:
@@ -84,7 +129,30 @@ def gerar(cfg, mensagens, temperatura=0.45, max_tokens=1200, timeout=1800):
             texto = dados["choices"][0]["message"].get("content", "")
         except (KeyError, IndexError, TypeError):
             texto = ""
-    return {"texto": str(texto), "raw": dados}
+    return {"texto": sem_pensamento(texto), "raw": dados}
+
+
+def _perfil_pensante(modal: dict) -> bool:
+    """O perfil ativo pede desligar o pensamento?
+
+    A pergunta é respondida pela TABELA (`perfis_modal.py`), que não tem
+    dependência nenhuma -- e não pelo `modal_motor.py`, que começa com
+    `import modal` e falharia no Python portátil do projeto. É a mesma
+    lição que criou a tabela separada em 18/09.
+
+    Falhar aqui devolve False, e False é o comportamento de hoje: nada
+    muda para os perfis que não pensam.
+    """
+    if modal.get("sem_pensamento"):
+        return True
+    nome = str(modal.get("perfil") or "").strip()
+    if not nome:
+        return False
+    try:
+        from perfis_modal import PERFIS
+    except Exception:
+        return False
+    return bool((PERFIS.get(nome) or {}).get("sem_pensamento"))
 
 
 def _e_esqueleto(dados):

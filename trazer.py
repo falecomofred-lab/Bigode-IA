@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """TRAZER O BIGODE E A IA DO DRIVE   -   celula 3
 
 Copia o codigo e o .gguf escolhido para o disco do Colab.

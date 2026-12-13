@@ -1,0 +1,18 @@
+[
+ {
+  "n": 1,
+  "quando": 1796410878.2537246,
+  "hora": "16:01:18",
+  "passo": "PubMed",
+  "detalhe": "0 fonte(s), 0 de desenho forte (diretriz, revisão sistemática ou ensaio randomizado)",
+  "nivel": "aviso"
+ },
+ {
+  "n": 2,
+  "quando": 1796410881.0358014,
+  "hora": "16:01:21",
+  "passo": "Fontes recusadas por qualidade",
+  "detalhe": "Lume (Universidade Federal do Rio  (tipo dissertation); Portuguese National Funding Agency (tipo dissertation); Digital Library of Theses and Diss (tipo dissertation); Lume (Universidade Federal do Rio  (tipo dissertation); Comunicação e governança do risco: (tipo dissertation)",
+  "nivel": "aviso"
+ }
+]

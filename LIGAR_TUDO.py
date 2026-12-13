@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """LIGAR TUDO DE UMA VEZ — sem perguntar nada
 Venure · venure.com.br · 20/09/2026
 

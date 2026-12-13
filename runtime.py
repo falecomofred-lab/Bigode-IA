@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """Estado operacional central do Bigode IA.
 
 Este módulo não inicia motores: registra e expõe um retrato único do runtime,

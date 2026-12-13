@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """MODELOS NO DISCO DO COMPUTADOR — Bigode IA
 
 Copia as IAs do pendrive para o disco interno e avisa o Bigode onde elas

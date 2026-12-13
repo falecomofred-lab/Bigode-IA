@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 AUTENTICACAO - quem pode usar o Bigode
 

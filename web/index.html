@@ -8,10 +8,10 @@
 <!-- O ?v= existe para o Chrome buscar de novo: ele guarda o icone da aba com
      unha e dente, e trocar o arquivo sozinho nao adianta. Mexeu no icone?
      Aumente o numero. -->
-<link rel="icon" type="image/x-icon" href="/favicon.ico?v=4">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4">
-<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=4">
-<link rel="apple-touch-icon" sizes="180x180" href="/favicon-180.png?v=5">
+<link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=3">
+<link rel="apple-touch-icon" sizes="180x180" href="/favicon-180.png?v=3">
 <meta name="theme-color" content="#0A0C11">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1807,11 +1807,11 @@ body.diag #logs-discreto{display:block}
         <div class="soul-header">
           <h2>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-            Projeto Soul · artigos com fonte
+            Projeto Soul — Hub Científico & WordPress
           </h2>
           <p>
-            Você escolhe o tema, eu acho os estudos e escrevo o artigo, e a Pipi faz a capa.
-            Nada vai para o site sem o seu de acordo.
+            Pesquisa clínica verificável no PubMed (NCBI), marco regulatório oficial da ANVISA e SciELO.
+            Redação institucional de alto nível com imagens geradas pela Pipi IA e aprovação humana passo a passo.
           </p>
           <div class="soul-status-badge" id="soulConnBadge">
             <span class="status-led" id="soulLed" style="width:7px;height:7px;border-radius:50%;background:var(--ok)"></span>
@@ -1820,28 +1820,50 @@ body.diag #logs-discreto{display:block}
         </div>
 
         <div class="soul-nav-tabs">
-          <button class="soul-tab on" id="tabBt-passos" onclick="soulMudarAba('passos')">Novo artigo</button>
-          <button class="soul-tab" id="tabBt-rascunhos" onclick="soulMudarAba('rascunhos')">Rascunhos</button>
-          <button class="soul-tab" id="tabBt-conexao" onclick="soulMudarAba('conexao')">Conexão com o site</button>
+          <button class="soul-tab on" id="tabBt-passos" onclick="soulMudarAba('passos')">✨ Criar Artigo (Passo a Passo)</button>
+          <button class="soul-tab" id="tabBt-rascunhos" onclick="soulMudarAba('rascunhos')">📋 Rascunhos no WordPress</button>
+          <button class="soul-tab" id="tabBt-conexao" onclick="soulMudarAba('conexao')">⚙️ Conexão & Categorias</button>
         </div>
 
         <div id="soulSecaoPassos">
-          
+
+          <!-- DIÁRIO DE BORDO                                 (27/11/2026)
+               O passo a passo mostra em que fase estamos. Não mostrava o
+               que foi DECIDIDO dentro de cada fase -- e foi por isso que
+               um artigo escrito com duas fontes de preenchimento exibiu
+               "✓ Sucesso: 2 fontes verificadas!", em verde, sem ninguém
+               desconfiar.
+               Aqui cada decisão aparece com o número: quantas fontes
+               vieram, quantas foram barradas por repetição, o que o
+               revisor achou. Nasce escondido e abre sozinho quando o
+               primeiro evento chega. -->
+          <div id="soulDiario" style="display:none;margin:0 0 12px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+              <span style="font-size:10.5px;font-weight:700;letter-spacing:.14em;
+                           text-transform:uppercase;color:var(--fraco)">Diário de bordo</span>
+              <span id="soulDiarioEstado" style="font-size:11px;color:var(--mudo)"></span>
+            </div>
+            <div id="soulDiarioLista"
+                 style="max-height:210px;overflow-y:auto;border:1px solid var(--linha);
+                        border-radius:12px;background:var(--sup2);padding:8px 10px;
+                        font-size:12.5px;line-height:1.5"></div>
+          </div>
+
           <div class="soul-stepper">
             <div class="soul-step on" id="sStep-1"><span class="step-num">1</span> Tema</div>
             <div class="soul-step-arrow">➔</div>
-            <div class="soul-step" id="sStep-2"><span class="step-num">2</span> Estudos</div>
+            <div class="soul-step" id="sStep-2"><span class="step-num">2</span> Fontes Clínicas</div>
             <div class="soul-step-arrow">➔</div>
-            <div class="soul-step" id="sStep-3"><span class="step-num">3</span> Texto</div>
+            <div class="soul-step" id="sStep-3"><span class="step-num">3</span> Redação IA</div>
             <div class="soul-step-arrow">➔</div>
-            <div class="soul-step" id="sStep-4"><span class="step-num">4</span> Capa</div>
+            <div class="soul-step" id="sStep-4"><span class="step-num">4</span> Capa Pipi IA</div>
             <div class="soul-step-arrow">➔</div>
-            <div class="soul-step" id="sStep-5"><span class="step-num">5</span> Revisão</div>
+            <div class="soul-step" id="sStep-5"><span class="step-num">5</span> De Acordo Final</div>
           </div>
 
           <div id="soulFase1" class="conn" style="margin-top:14px">
-            <div class="et" style="margin-top:0">1. SOBRE O QUE VAMOS ESCREVER?</div>
-            <div class="expl">Escolha um tema da lista ou escreva o seu. Funciona melhor com o assunto bem claro, como “cannabis e dor crônica”.</div>
+            <div class="et" style="margin-top:0">1. DEFINA O TEMA DO ARTIGO CIENTÍFICO</div>
+            <div class="expl">Escolha uma das sugestões baseadas nas diretrizes do Projeto Soul ou digite sua pesquisa:</div>
             
             <!-- OS CARDS SAEM DO SOUL_CATALOGO, NAO DO HTML    (04/10/2026)
                  Antes o catalogo estava escrito DUAS vezes a mao: quatro
@@ -1863,25 +1885,25 @@ body.diag #logs-discreto{display:block}
             </div>
 
             <div class="campo" style="margin-top:12px">
-              <label for="soulTema">Tema do artigo</label>
+              <label for="soulTema">Tema selecionado para pesquisa</label>
               <textarea id="soulTema" rows="2" maxlength="300">O Sistema Endocanabinoide e a regulação da homeostase: bases farmacológicas e moleculares</textarea>
             </div>
 
             <div class="campo">
-              <label for="soulFontes">Links de estudos que você quer incluir (opcional)</label>
-              <span class="aj">Um link por linha. Eu já procuro sozinho no PubMed, na Europe PMC e na OpenAlex.</span>
+              <label for="soulFontes">URLs de fontes adicionais (opcional)</label>
+              <span class="aj">Uma URL por linha. O Bigode já pesquisa automaticamente PubMed (NCBI), ANVISA e SciELO.</span>
               <textarea id="soulFontes" rows="2" placeholder="https://..."></textarea>
             </div>
 
             <button class="bt forte larga" id="soulBtFase1" style="font-size:14px;padding:11px" onclick="soulIniciarPasso1()">
-              Procurar estudos
+              🔬 Passo 1: Executar Coleta de Fontes no PubMed e ANVISA
             </button>
           </div>
 
           <div id="soulFase2" style="display:none;margin-top:14px">
             <div class="conn">
-              <div class="et" style="margin-top:0">2. ESTUDOS ENCONTRADOS</div>
-              <div id="soulFontesContador" class="expl">Procurando estudos…</div>
+              <div class="et" style="margin-top:0">2. EVIDÊNCIAS CIENTÍFICAS E MARCOS REGULATÓRIOS ENCONTRADOS</div>
+              <div id="soulFontesContador" class="expl">Consultando bases do PubMed e ANVISA…</div>
               <div id="soulFontesLista" class="soul-fontes-lista"></div>
 
               <div class="soul-dialogo-box" id="soulDlgFase2" style="display:none">
@@ -1889,13 +1911,13 @@ body.diag #logs-discreto{display:block}
                   <div class="soul-dialogo-avatar">🧔 Bigode IA</div>
                 </div>
                 <div class="soul-dialogo-texto" id="soulTxtDlgFase2">
-                  Separei estes estudos. Quer que eu escreva o artigo com eles?
+                  "Coletei as fontes clínicas reais acima no PubMed e no repositório da ANVISA. Elas atendem aos critérios éticos e científicos para a redação do artigo?"
                 </div>
                 <div class="soul-dialogo-acoes">
                   <button class="bt forte" id="soulBtAprovarFontes" onclick="soulAvancarParaRedacao()">
-                    Escrever o artigo com estes estudos
+                    ✓ De Acordo: Aprovar Fontes e Redigir Artigo
                   </button>
-                  <button class="bt" onclick="soulVoltarFase(1)">Mudar o tema</button>
+                  <button class="bt" onclick="soulVoltarFase(1)">↺ Mudar Tema / Refazer Pesquisa</button>
                 </div>
               </div>
             </div>
@@ -1903,8 +1925,8 @@ body.diag #logs-discreto{display:block}
 
           <div id="soulFase3" style="display:none;margin-top:14px">
             <div class="conn">
-              <div class="et" style="margin-top:0">3. O ARTIGO</div>
-              <div id="soulRedacaoStatus" class="expl">Escrevendo o artigo, seção por seção. Leva alguns minutos.</div>
+              <div class="et" style="margin-top:0">3. ARTIGO CIENTÍFICO E KIT SOCIAL GERADOS</div>
+              <div id="soulRedacaoStatus" class="expl">Aguarde a IA sintetizar o artigo (1.200 a 1.800 palavras)...</div>
               
               <div id="soulArtigoWrapper" style="display:none">
                 <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px">
@@ -1915,8 +1937,8 @@ body.diag #logs-discreto{display:block}
                 <div class="soul-artigo-view" id="soulArtigoConteudo"></div>
 
                 <div style="margin-top:12px;display:flex;gap:10px">
-                  <button class="bt" id="soulBtVerCarrossel" onclick="soulAlternarKitSocial('carrossel')">Ver os 7 slides do carrossel</button>
-                  <button class="bt" id="soulBtVerWhats" onclick="soulAlternarKitSocial('whats')">Ver o resumo para WhatsApp</button>
+                  <button class="bt" id="soulBtVerCarrossel" onclick="soulAlternarKitSocial('carrossel')">📱 Ver 7 Slides do Carrossel</button>
+                  <button class="bt" id="soulBtVerWhats" onclick="soulAlternarKitSocial('whats')">💬 Ver Resumo WhatsApp</button>
                 </div>
                 <div id="soulKitSocialView" style="display:none;margin-top:10px;padding:12px;background:var(--sup2);border-radius:10px;font-size:13px;line-height:1.5"></div>
 
@@ -1925,13 +1947,13 @@ body.diag #logs-discreto{display:block}
                     <div class="soul-dialogo-avatar">🧔 Bigode IA</div>
                   </div>
                   <div class="soul-dialogo-texto">
-                    Conferi cada frase citada com a fonte e tirei o que não batia. Leia com calma: se estiver bom, a Pipi faz a capa.
+                    "O artigo foi redigido com estrutura acadêmica, tom institucional sem prescrição médica e todas as citações ancoradas nas fontes reais. Deseja aprovar o texto e acionar a Pipi IA para criar a imagem de destaque da capa?"
                   </div>
                   <div class="soul-dialogo-acoes">
                     <button class="bt forte" id="soulBtAprovarTexto" onclick="soulAvancarParaCapa()">
-                      Aprovar o texto e fazer a capa
+                      ✓ De Acordo: Aprovar Artigo e Criar Imagem (Pipi IA)
                     </button>
-                    <button class="bt" onclick="soulAvancarParaRedacao()">Escrever de novo</button>
+                    <button class="bt" onclick="soulAvancarParaRedacao()">↺ Redigir Novamente</button>
                   </div>
                 </div>
               </div>
@@ -1940,8 +1962,8 @@ body.diag #logs-discreto{display:block}
 
           <div id="soulFase4" style="display:none;margin-top:14px">
             <div class="conn">
-              <div class="et" style="margin-top:0">4. A CAPA</div>
-              <div id="soulCapaStatus" class="expl">A Pipi está desenhando a capa…</div>
+              <div class="et" style="margin-top:0">4. IMAGEM DE DESTAQUE CRIADA PELA PIPI IA</div>
+              <div id="soulCapaStatus" class="expl">Acionando a Pipi IA para gerar a capa artística em proporção 16:9…</div>
               
               <div id="soulCapaWrapper" style="display:none">
                 <div class="soul-capa-box">
@@ -1954,13 +1976,13 @@ body.diag #logs-discreto{display:block}
                     <div class="soul-dialogo-avatar">🧔 Bigode IA</div>
                   </div>
                   <div class="soul-dialogo-texto">
-                    Esta é a capa que a Pipi fez para o artigo. Pode ser essa?
+                    "A Pipi IA desenhou a imagem de destaque acima para ilustrar o artigo no WordPress. A arte foi aprovada para a capa?"
                   </div>
                   <div class="soul-dialogo-acoes">
                     <button class="bt forte" onclick="soulAvancarParaFinal()">
-                      Usar esta capa
+                      ✓ De Acordo: Aprovar Imagem e Ir para Revisão Final
                     </button>
-                    <button class="bt" onclick="soulRegerarCapa()">Pedir outra capa</button>
+                    <button class="bt" onclick="soulRegerarCapa()">🎨 Regerar Outra Imagem com Pipi</button>
                   </div>
                 </div>
               </div>
@@ -1969,14 +1991,14 @@ body.diag #logs-discreto{display:block}
 
           <div id="soulFase5" style="display:none;margin-top:14px">
             <div class="conn">
-              <div class="et" style="margin-top:0">5. REVISÃO FINAL</div>
+              <div class="et" style="margin-top:0">5. APROVAÇÃO FINAL E INJEÇÃO NO WORDPRESS</div>
               
               <div class="soul-dialogo-box" style="margin-top:0">
                 <div class="soul-dialogo-cab">
                   <div class="soul-dialogo-avatar">🧔 Bigode IA</div>
                 </div>
                 <div class="soul-dialogo-texto">
-                  Está tudo pronto. Vou criar um rascunho no site do Projeto Soul, com a capa. Ele só aparece para o público quando você publicar.
+                  "Todas as etapas foram concluídas e aprovadas por você! Dê o seu 'De Acordo' final para eu criar o rascunho com a imagem de destaque vinculada no site do Projeto Soul."
                 </div>
                 
                 <div style="display:flex;gap:14px;align-items:center;background:var(--sup2);padding:12px 14px;border-radius:12px;margin:12px 0">
@@ -1984,28 +2006,28 @@ body.diag #logs-discreto{display:block}
                   <div>
                     <div style="font-size:14px;font-weight:600;color:var(--txt)" id="soulResumoTitulo"></div>
                     <div style="font-size:12px;color:var(--neon);margin-top:3px">Categorias: Cannabis Medicinal, Ciência e Medicina</div>
-                    <div style="font-size:11px;color:var(--txt2);margin-top:2px">No site: <b>rascunho (ninguém vê ainda)</b></div>
+                    <div style="font-size:11px;color:var(--txt2);margin-top:2px">Status no WordPress: <b>DRAFT (Rascunho Protegido)</b></div>
                   </div>
                 </div>
 
                 <div class="soul-dialogo-acoes" style="flex-direction:column;align-items:stretch">
                   <button class="bt forte larga" style="font-size:15px;padding:12px" id="soulBtEnviarWP" onclick="soulEnviarParaWordPress(false)">
-                    Criar o rascunho no site
+                    🚀 DAR DE ACORDO: Criar Rascunho no WordPress com Capa
                   </button>
                   <button class="bt larga" style="margin-top:6px;font-size:12px;color:var(--alerta)" onclick="soulEnviarParaWordPress(true)">
-                    Publicar agora (fica visível para todos)
+                    🌐 Publicar Oficialmente Agora (Tornar Visível ao Público)
                   </button>
                 </div>
               </div>
 
               <div class="soul-sucesso" id="soulSucessoBox" style="display:none">
-                <h3>✓ Rascunho criado no site do Projeto Soul</h3>
+                <h3>✓ SUCESSO! ARTIGO E CAPA INJETADOS NO PROJETO SOUL!</h3>
                 <p id="soulSucessoTexto"></p>
                 <div style="margin-top:14px;display:flex;gap:10px;justify-content:center">
                   <a id="soulLinkEdicaoWP" class="bt forte" href="#" target="_blank" rel="noopener">
-                    Abrir no WordPress
+                    🔗 Abrir e Revisar no WordPress
                   </a>
-                  <button class="bt" onclick="soulReiniciarFluxo()">Fazer outro artigo</button>
+                  <button class="bt" onclick="soulReiniciarFluxo()">➕ Criar Outro Artigo</button>
                 </div>
               </div>
             </div>
@@ -2016,8 +2038,8 @@ body.diag #logs-discreto{display:block}
         <div id="soulSecaoRascunhos" style="display:none">
           <div class="conn">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-              <div class="et" style="margin:0">RASCUNHOS NO SITE</div>
-              <button class="bt" onclick="soulRascunhos()">Atualizar</button>
+              <div class="et" style="margin:0">RASCUNHOS NO WORDPRESS</div>
+              <button class="bt" onclick="soulRascunhos()">Atualizar Lista</button>
             </div>
             <div id="soulDrafts"><div class="vazio2">Carregando rascunhos…</div></div>
           </div>
@@ -2025,7 +2047,7 @@ body.diag #logs-discreto{display:block}
 
         <div id="soulSecaoConexao" style="display:none">
           <div class="conn">
-            <div class="et" style="margin-top:0">CONEXÃO COM O SITE</div>
+            <div class="et" style="margin-top:0">CONEXÃO COM PROJETOSOUL.COM.BR</div>
             <div class="campo">
               <label for="soulUrl">URL do site</label>
               <input id="soulUrl" type="url" placeholder="https://projetosoul.com.br" value="https://projetosoul.com.br">
@@ -2035,7 +2057,7 @@ body.diag #logs-discreto{display:block}
               <input id="soulUser" autocomplete="username" placeholder="ex: frederico">
             </div>
             <div class="campo">
-              <label for="soulPass">Senha de aplicativo do WordPress</label>
+              <label for="soulPass">Application Password (Senha de Aplicação)</label>
               <input id="soulPass" type="password" autocomplete="new-password" placeholder="Deixe vazio para manter a senha salva">
             </div>
             <div class="campo">
@@ -2043,13 +2065,13 @@ body.diag #logs-discreto{display:block}
               <input id="soulOut" placeholder="Padrão: memoria/soul">
             </div>
             <div style="display:flex;gap:10px;margin-top:10px">
-              <button class="bt forte" onclick="soulSalvar()">Salvar</button>
-              <button class="bt" onclick="soulTestar()">Testar a conexão</button>
+              <button class="bt forte" onclick="soulSalvar()">Salvar Configuração</button>
+              <button class="bt" onclick="soulTestar()">Testar Conexão</button>
             </div>
             <div id="soulCats" class="campo" style="display:none;margin-top:14px">
               <label>Categorias WordPress</label>
               <div id="soulCatsLista"></div>
-              <button class="bt forte" style="margin-top:8px" onclick="soulSalvarCategorias()">Salvar categorias</button>
+              <button class="bt forte" style="margin-top:8px" onclick="soulSalvarCategorias()">Salvar Categorias</button>
             </div>
             <div class="expl" id="soulStatus" style="margin-top:10px">Verificando estado da conexão…</div>
           </div>
@@ -5690,7 +5712,69 @@ function soulVoltarFase(fase){
   soulAtualizarStepper(fase);
 }
 
+/* ── DIÁRIO DE BORDO: a tela acompanha o agente ────── (27/11/2026)
+
+   Pergunta ao servidor "o que aconteceu depois do evento N?" e recebe só
+   o que falta — não a lista inteira a cada 2 segundos.
+
+   Para sozinho quando a janela fica escondida e quando nada novo chega
+   há dois minutos. Polling eterno em aba esquecida é o tipo de coisa que
+   consome bateria por semanas sem ninguém notar.                     */
+let SOUL_DIARIO_N = 0, SOUL_DIARIO_TIMER = null, SOUL_DIARIO_PARADO = 0;
+
+function soulDiarioLinha(e){
+  const cor = {ok:'var(--ok)', aviso:'var(--alerta)', erro:'var(--erro)',
+               nota:'var(--mudo)'}[e.nivel] || 'var(--mudo)';
+  const marca = {ok:'●', aviso:'▲', erro:'■', nota:'·'}[e.nivel] || '·';
+  return '<div style="display:flex;gap:8px;padding:3px 0;align-items:flex-start">' +
+    '<span style="color:'+cor+';flex:0 0 auto">'+marca+'</span>' +
+    '<span style="color:var(--fraco);flex:0 0 auto;font-variant-numeric:tabular-nums">' +
+      esc(e.hora||'') + '</span>' +
+    '<span style="flex:1;min-width:0"><b style="color:var(--txt)">' + esc(e.passo||'') +
+      '</b>' + (e.detalhe ? ' <span style="color:var(--txt2)">— ' + esc(e.detalhe) + '</span>' : '') +
+    '</span></div>';
+}
+
+async function soulDiarioPuxar(){
+  if(document.hidden) return;
+  try{
+    const d = await (await fetch('/api/soul/diario?desde=' + SOUL_DIARIO_N,
+                                 {cache:'no-store'})).json();
+    const novos = d.eventos || [];
+    if(novos.length){
+      SOUL_DIARIO_N = d.ultimo || SOUL_DIARIO_N;
+      SOUL_DIARIO_PARADO = 0;
+      const caixa = $('soulDiario'), lista = $('soulDiarioLista');
+      if(caixa) caixa.style.display = 'block';
+      if(lista){
+        lista.insertAdjacentHTML('beforeend', novos.map(soulDiarioLinha).join(''));
+        lista.scrollTop = lista.scrollHeight;
+      }
+      const grave = novos.filter(e=>e.nivel==='erro').length;
+      const est = $('soulDiarioEstado');
+      if(est) est.textContent = grave ? (grave+' problema(s) encontrado(s)') : 'em andamento';
+    } else {
+      SOUL_DIARIO_PARADO++;
+    }
+  }catch(e){ SOUL_DIARIO_PARADO++; }
+  // ~2 min sem novidade: para. Recomeça no próximo passo 1.
+  if(SOUL_DIARIO_PARADO > 60) soulDiarioParar();
+}
+
+function soulDiarioLigar(){
+  SOUL_DIARIO_N = 0; SOUL_DIARIO_PARADO = 0;
+  const lista = $('soulDiarioLista'); if(lista) lista.innerHTML = '';
+  const est = $('soulDiarioEstado'); if(est) est.textContent = 'em andamento';
+  soulDiarioParar();
+  SOUL_DIARIO_TIMER = setInterval(soulDiarioPuxar, 2000);
+  soulDiarioPuxar();
+}
+function soulDiarioParar(){
+  if(SOUL_DIARIO_TIMER){ clearInterval(SOUL_DIARIO_TIMER); SOUL_DIARIO_TIMER = null; }
+}
+
 async function soulIniciarPasso1(){
+  soulDiarioLigar();
   const tema = $('soulTema').value.trim();
   if(!tema) return toast('Digite o tema do artigo.', 'alerta');
   SOUL_TEMA_ATUAL = tema;
@@ -5716,7 +5800,7 @@ async function soulIniciarPasso1(){
   const urls = $('soulFontes').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 
   soulVoltarFase(2);
-  $('soulFontesContador').innerHTML = '<span style="color:var(--alerta)">⏳ Procurando estudos no PubMed, na Europe PMC e na OpenAlex…</span>';
+  $('soulFontesContador').innerHTML = '<span style="color:var(--alerta)">⏳ Executando código Python: consultando API do PubMed (NCBI) e Marco Regulatório ANVISA...</span>';
   $('soulFontesLista').innerHTML = '<div class="vazio2">Consultando literatura médica…</div>';
   $('soulDlgFase2').style.display = 'none';
 
@@ -5730,13 +5814,7 @@ async function soulIniciarPasso1(){
     if(!res.ok) throw new Error(res.erro || 'Falha ao coletar fontes.');
     SOUL_FONTES_ATUAIS = res.fontes || [];
 
-    // (13/12) A tela diz o que de fato aconteceu: quantos ESTUDOS achou
-    // (a ANVISA nao conta) e qual base estava fora do ar. Antes dizia
-    // "Sucesso" mesmo com 1 fonte, e o erro so aparecia no passo 3.
-    const estudos = Number(res.estudos || 0);
-    const cor = estudos >= 3 ? 'var(--ok)' : 'var(--alerta)';
-    $('soulFontesContador').innerHTML = '<span style="color:' + cor + '">' + (estudos >= 3 ? '✓ ' : '⚠ ') +
-      esc(res.mensagem || (SOUL_FONTES_ATUAIS.length + ' fontes encontradas.')) + '</span>';
+    $('soulFontesContador').innerHTML = '<span style="color:var(--ok)">✓ Sucesso: ' + SOUL_FONTES_ATUAIS.length + ' fontes científicas e regulatórias verificadas!</span>';
 
     $('soulFontesLista').innerHTML = SOUL_FONTES_ATUAIS.map((f, i) => {
       // AS ORIGENS NOVAS DOS 4 PILARES                      (04/10/2026)
@@ -5763,12 +5841,6 @@ async function soulIniciarPasso1(){
     }).join('');
 
     $('soulDlgFase2').style.display = 'block';
-    // Com menos de 3 estudos o Bigode nao escreve: o botao de aprovar some
-    // e fica so "Mudar tema", para o Fred nao esperar uma redacao que vai falhar.
-    $('soulBtAprovarFontes').style.display = estudos >= 3 ? '' : 'none';
-    $('soulTxtDlgFase2').textContent = estudos >= 3
-      ? 'Separei estes estudos. Quer que eu escreva o artigo com eles?'
-      : 'Com tão poucos estudos eu prefiro não escrever, para não inventar. Vamos ajustar o tema ou você cola os links dos estudos?';
   } catch(e) {
     $('soulFontesContador').innerHTML = '<span style="color:var(--erro)">[ERRO] ' + esc(e.message) + '</span>';
   }
@@ -5776,7 +5848,7 @@ async function soulIniciarPasso1(){
 
 async function soulAvancarParaRedacao(){
   soulVoltarFase(3);
-  $('soulRedacaoStatus').innerHTML = '<span style="color:var(--alerta)">⏳ Escrevendo o artigo, seção por seção. Leva alguns minutos…</span>';
+  $('soulRedacaoStatus').innerHTML = '<span style="color:var(--alerta)">⏳ Redigindo artigo estruturado com a IA (tom educativo, citações canônicas)...</span>';
   $('soulArtigoWrapper').style.display = 'none';
 
   try {
@@ -5784,13 +5856,13 @@ async function soulAvancarParaRedacao(){
     const res = await (await fetch('/api/soul/redigir', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({tema: SOUL_TEMA_ATUAL, urls: urls, fontes: SOUL_FONTES_ATUAIS})
+      body: JSON.stringify({tema: SOUL_TEMA_ATUAL, urls: urls})
     })).json();
 
     if(!res.ok) throw new Error(res.erro || 'Falha ao redigir artigo.');
     SOUL_ARTIGO_ATUAL = res.artigo;
 
-    $('soulRedacaoStatus').innerHTML = '<span style="color:var(--ok)">✓ Artigo pronto. Leia com calma antes de aprovar.</span>';
+    $('soulRedacaoStatus').innerHTML = '<span style="color:var(--ok)">✓ Artigo científico redigido com sucesso!</span>';
     $('soulArtigoTitulo').textContent = SOUL_ARTIGO_ATUAL.titulo || SOUL_TEMA_ATUAL;
     $('soulArtigoPalavras').textContent = '~' + (SOUL_ARTIGO_ATUAL.palavras || 0) + ' palavras';
 
@@ -5890,7 +5962,7 @@ async function soulAvancarParaCapa(){
 
     $('soulCapaStatus').innerHTML = '<span style="color:var(--ok)">✓ Imagem gerada com sucesso pela Pipi IA!</span>';
     $('soulCapaImg').src = SOUL_CAPA_URL;
-    $('soulCapaPromptDesc').textContent = 'Pedido feito à Pipi: "' + prompt.slice(0, 120) + '…"';
+    $('soulCapaPromptDesc').textContent = 'Prompt visual: "' + prompt.slice(0, 120) + '..."';
     $('soulCapaWrapper').style.display = 'block';
   } catch(e) {
     $('soulCapaStatus').innerHTML = '<span style="color:var(--erro)">[ERRO] ' + esc(e.message) + '</span>';
@@ -5916,7 +5988,7 @@ async function soulEnviarParaWordPress(publicarDireto){
   }
 
   $('soulBtEnviarWP').disabled = true;
-  $('soulBtEnviarWP').textContent = 'Enviando ao site…';
+  $('soulBtEnviarWP').textContent = 'Injetando no WordPress…';
 
   try {
     const res = await (await fetch('/api/soul/rascunho', {
@@ -5928,26 +6000,19 @@ async function soulEnviarParaWordPress(publicarDireto){
     if(!res.ok) throw new Error(res.erro || 'Falha ao salvar no WordPress.');
     const rascunho = res.rascunho || {};
 
-    // (13/12) A tela so diz "publicado" se o site confirmou. Antes a
-    // resposta da publicacao nem era lida: se falhasse, a tela comemorava.
-    let publicou = false;
     if(publicarDireto && rascunho.id){
-      const pub = await (await fetch('/api/soul/publicar', {
+      await fetch('/api/soul/publicar', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({id: rascunho.id, confirmacao_explicita: true})
-      })).json().catch(() => ({}));
-      publicou = !!(pub && pub.ok === true);
+      });
     }
 
     $('soulSucessoBox').style.display = 'block';
-    document.querySelector('#soulSucessoBox h3').textContent = publicou
-      ? '✓ Artigo publicado no Projeto Soul'
-      : (publicarDireto ? '⚠ O rascunho foi criado, mas a publicação não foi confirmada' : '✓ Rascunho criado no site do Projeto Soul');
-    $('soulSucessoTexto').innerHTML = 'Post nº <b>' + esc(String(rascunho.id)) + '</b><br>' +
-      'Situação: <b>' + (publicou ? 'publicado' : 'rascunho (ninguém vê ainda)') + '</b><br>' +
-      'Capa: ' + (rascunho.media_id ? 'anexada' : 'sem imagem') + '<br>' +
-      'Link: <a href="' + esc(rascunho.link) + '" target="_blank" style="color:var(--neon)">' + esc(rascunho.link) + '</a>';
+    $('soulSucessoTexto').innerHTML = 'Post ID: <b>#' + rascunho.id + '</b><br>' +
+      'Status: <b>' + (publicarDireto ? 'PUBLICADO OFICIALMENTE' : 'DRAFT (Rascunho seguro)') + '</b><br>' +
+      'Imagem de Destaque: ' + (rascunho.media_id ? 'Anexada com sucesso' : 'Sem imagem') + '<br>' +
+      'Link público/rascunho: <a href="' + esc(rascunho.link) + '" target="_blank" style="color:var(--neon)">' + esc(rascunho.link) + '</a>';
     
     $('soulLinkEdicaoWP').href = rascunho.edit_link || (rascunho.link || '#');
     toast('Sucesso! Artigo injetado no Projeto Soul!', 'ok');

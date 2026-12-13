@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """CATALOGO DAS IAs - qual existe, qual cabe, qual serve para que
 
 O QUE MUDOU (09/09, noite)

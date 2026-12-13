@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 BLENDER - o Bigode modelando em 3D
 
-Fala direto com o add-on oficial "MCP" do Blender (Blender Lab), o mesmo
-que o Claude usa. O add-on abre um servidor TCP dentro do Blender
-(padrao 127.0.0.1:9876) e executa codigo Python com acesso total ao `bpy`.
+Fala com o gateway local do add-on Bigode IA MCP (porta 9876). O gateway
+mantém compatibilidade com o protocolo execute do add-on Blender Lab legado,
+além de disponibilizar as ferramentas JSON-RPC da especificação.
 
 PROTOCOLO (lido do proprio add-on, mcp_to_blender_server.py)
 
@@ -75,8 +76,13 @@ def no_ar(timeout=0.3):
 def executar_codigo(codigo, timeout=TIMEOUT_EXECUCAO):
     """Manda codigo Python para o Blender e devolve o dict de resposta."""
     host, porta = _endereco()
-    pedido = json.dumps({"type": "execute", "code": codigo,
-                         "strict_json": False}) + "\0"
+    import os
+    token = os.environ.get("BLENDER_MCP_TOKEN", "").strip() or str(
+        _config().get("blender_mcp_token") or "").strip()
+    payload = {"type": "execute", "code": codigo, "strict_json": False}
+    if token:
+        payload["token"] = token
+    pedido = json.dumps(payload) + "\0"
     try:
         with socket.create_connection((host, porta), timeout=5) as conn:
             conn.settimeout(timeout)
@@ -108,8 +114,9 @@ def executar_codigo(codigo, timeout=TIMEOUT_EXECUCAO):
 _MSG_DESLIGADO = (
     "Nao consegui falar com o Blender em %s:%d.\n"
     "1. Abra o Blender.\n"
-    "2. Edit > Preferences > Add-ons: ative o add-on 'MCP' (Auto Start ligado).\n"
-    "3. Confira no cmd: netstat -ano | findstr 9876  (tem que aparecer LISTENING).")
+    "2. Ative o add-on 'Bigode IA — MCP Blender' (ou execute mcp_server.py).\n"
+    "3. Desative o add-on Blender Lab MCP para evitar conflito na porta 9876.\n"
+    "4. Confira no cmd: netstat -ano | findstr 9876  (tem que aparecer LISTENING).")
 
 
 def _texto(resposta):
@@ -815,7 +822,7 @@ def blender_montar(pecas="", projeto="Projeto Bigode", animar="", **_):
     probs = avisos + list(r.get("erros") or [])
     if probs:
         msg += "\nProblemas:\n- " + "\n- ".join(probs[:10])
-    msg += "\nPara corrigir, chame blender_montar de novo com o MESMO projeto: ele recomeca do zero."
+    msg += "\nCada chamada preserva as colecoes existentes e acrescenta uma nova versao do projeto."
     return msg
 
 
@@ -827,11 +834,15 @@ PROJETO = __PROJETO__
 PECAS = __PECAS__
 ANIMAR = __ANIMAR__
 
-col = bpy.data.collections.get(PROJETO) or bpy.data.collections.new(PROJETO)
-if col.name not in bpy.context.scene.collection.children:
-    bpy.context.scene.collection.children.link(col)
-for o in list(col.objects):
-    bpy.data.objects.remove(o, do_unlink=True)
+nome_colecao = PROJETO
+if bpy.data.collections.get(nome_colecao):
+    base = PROJETO
+    n = 2
+    while bpy.data.collections.get(nome_colecao):
+        nome_colecao = "%s (%d)" % (base, n)
+        n += 1
+col = bpy.data.collections.new(nome_colecao)
+bpy.context.scene.collection.children.link(col)
 
 raiz = bpy.data.objects.new(PROJETO, None)
 col.objects.link(raiz)
@@ -855,6 +866,47 @@ def material(cor):
     m.diffuse_color = (*cor, 1)
     return m
 
+def _num(v, padrao=0.0):
+    """Qualquer coisa vira numero, ou vira o padrao. Nunca estoura.
+
+    O ERRO QUE ESTA FUNCAO MATA                           (04/10/2026)
+
+        erros.log, 02/10 12:22:
+            [blender direto] 149.8s  acao=detalhado
+            -> Erro ao falar com o Blender: must be real number, not str
+
+        Dois minutos e meio de trabalho perdidos por causa de um valor que
+        chegou como "0.1" em vez de 0.1.
+
+        O modelo escreve o JSON das pecas, e modelo pequeno poe aspas em
+        numero. Nao e erro dele: e a nossa falta de conversao. Toda API do
+        bpy que espera `radius`, `size` ou `depth` recusa string, e a
+        mensagem nao diz QUAL campo veio errado -- so que algum veio.
+
+    Vazio, None e texto que nao e numero caem no padrao, em vez de
+    derrubar a cena inteira por um campo.
+    """
+    try:
+        if isinstance(v, bool):
+            return padrao
+        if isinstance(v, (int, float)):
+            return float(v)
+        t = str(v).strip().replace(",", ".")
+        return float(t) if t else padrao
+    except (TypeError, ValueError):
+        return padrao
+
+
+def _vet(v, padrao=(0.0, 0.0, 0.0)):
+    """Uma tupla de 3 numeros, venha como vier."""
+    if isinstance(v, (list, tuple)):
+        vals = [_num(x, 0.0) for x in v[:3]]
+        while len(vals) < 3:
+            vals.append(0.0)
+        return tuple(vals)
+    return tuple(padrao)
+
+
 def ajustar(o, p):
     for c in list(o.users_collection): c.objects.unlink(o)
     col.objects.link(o)
@@ -870,23 +922,24 @@ feitas, erros = [], []
 for i, p in enumerate(PECAS):
     try:
         t = p["tipo"]
-        pos = p.get("pos", (0, 0, 0))
+        # Tudo que vem do JSON passa por _num/_vet antes de tocar no bpy.
+        pos = _vet(p.get("pos", (0, 0, 0)))
         if t == "membro":
-            a, b = Vector(p["de"]), Vector(p["ate"])
+            a, b = Vector(_vet(p["de"])), Vector(_vet(p["ate"]))
             d = b - a
-            bpy.ops.mesh.primitive_cylinder_add(radius=p.get("raio", 0.1), depth=max(d.length, 0.01), vertices=24)
+            bpy.ops.mesh.primitive_cylinder_add(radius=_num(p.get("raio"), 0.1), depth=max(d.length, 0.01), vertices=24)
             o = ajustar(bpy.context.active_object, p)
             o.location = (a + b) / 2
             o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
         elif t == "texto":
             c = bpy.data.curves.new(p.get("nome") or "texto", "FONT")
             c.body = str(p.get("texto", ""))[:80]; c.align_x = 'CENTER'; c.align_y = 'CENTER'
-            c.size = p.get("tamanho", 0.3); c.extrude = 0.02
+            c.size = _num(p.get("tamanho"), 0.3); c.extrude = 0.02
             o = bpy.data.objects.new(c.name, c)
             bpy.context.scene.collection.objects.link(o)
             o = ajustar(o, p)
             o.location = pos
-            o.rotation_euler = [math.radians(v) for v in p.get("rot", (90, 0, 0))]
+            o.rotation_euler = [math.radians(_num(v)) for v in _vet(p.get("rot", (90, 0, 0)), (90, 0, 0))]
         else:
             criar = {
                 "cubo": lambda: bpy.ops.mesh.primitive_cube_add(size=1),
@@ -1283,12 +1336,12 @@ def criar_detalhado(pedido, traduzir=None):
     if not texto.startswith("Importei"):
         return texto, False
     texto += _conferir_volume(nome.capitalize())
-    return ("%s\nModelo DETALHADO criado por " + (blender_recursos.ULTIMO_MOTOR.get("nome") or "gerador 3D")
-            + " em %.0fs.\n"
-            "Desenho usado como base: %s\nArquivo 3D: %s\n"
-            "Quer a versao de formas simples? Peca de novo com a palavra \"simples\"."
-            % (texto, time.time() - inicio, imagem, glb)), True
-
+    motor_nome = blender_recursos.ULTIMO_MOTOR.get("nome") or "gerador 3D"
+    duracao = time.time() - inicio
+    msg = (f"{texto}\nModelo DETALHADO criado por {motor_nome} em {duracao:.0f}s.\n"
+           f"Desenho usado como base: {imagem}\nArquivo 3D: {glb}\n"
+           'Quer a versao de formas simples? Peca de novo com a palavra "simples".')
+    return msg, True
 
 def da_imagem(pedido=""):
     """Transforma a ultima imagem colada em projeto no Blender, de uma vez.

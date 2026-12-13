@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """REINDEXAR A MEMÓRIA — pelo terminal, vendo o que acontece
 Venure · venure.com.br · 20/09/2026
 

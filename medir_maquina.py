@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """A MAQUINA AGUENTA? — Bigode IA
 
 A auditoria mostrou o motor levando 127 segundos so para dizer "Oi", com o

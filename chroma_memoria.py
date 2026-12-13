@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """Memória semântica local do Bigode IA usando ChromaDB persistente."""
 
 from __future__ import annotations

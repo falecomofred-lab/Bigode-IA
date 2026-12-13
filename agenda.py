@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 AGENDA - tarefas programadas e artefatos
 
@@ -185,6 +186,20 @@ def salvar(dados):
         tarefa["minutos"] = int(dados.get("minutos") or 60)
         tarefa["data_hora"] = dados.get("data_hora") or ""
         tarefa["ativa"] = bool(dados.get("ativa", True))
+        # Uma edição feita pela tela geral ainda pode não enviar `executor`.
+        # Preservar o executor existente evita converter uma rotina Soul em
+        # tarefa genérica quando o usuário só altera horário ou nome.
+        executor = str(dados.get("executor") or tarefa.get("executor") or "tarefa").strip()
+        if executor not in ("tarefa", "soul_artigo"):
+            return {"ok": False, "erro": "executor de rotina não permitido"}
+        tarefa["executor"] = executor
+        if executor == "soul_artigo":
+            tema = str(dados.get("tema", tarefa.get("tema", "")) or "").strip()
+            if len(tema) < 8 or len(tema) > 300:
+                return {"ok": False, "erro": "tema Soul deve ter entre 8 e 300 caracteres"}
+            tarefa["tema"] = tema
+        else:
+            tarefa.pop("tema", None)
 
         if not tarefa["pergunta"]:
             return {"ok": False, "erro": "escreva o que ele deve fazer"}
@@ -247,7 +262,7 @@ def _anotar_resultado(ident, resultado):
                 return
 
 
-def rodar(ident, executor, motor_ligado):
+def rodar(ident, executor, motor_ligado, soul_executor=None):
     """Roda uma tarefa agora. `executor` e a funcao tarefa() do cerebro.py."""
     alvo = None
     for t in _ler():
@@ -271,10 +286,15 @@ def rodar(ident, executor, motor_ligado):
 
     comeco = time.time()
     try:
-        saida = executor(alvo.get("pergunta", ""),
-                         "Esta é uma tarefa programada chamada \"%s\". "
-                         "Ninguém está na frente da tela: responda de forma "
-                         "completa e independente." % alvo.get("nome", ""))
+        if alvo.get("executor", "tarefa") == "soul_artigo":
+            if not callable(soul_executor):
+                raise RuntimeError("executor Soul não está disponível nesta instalação")
+            saida = soul_executor(alvo)
+        else:
+            saida = executor(alvo.get("pergunta", ""),
+                             "Esta é uma tarefa programada chamada \"%s\". "
+                             "Ninguém está na frente da tela: responda de forma "
+                             "completa e independente." % alvo.get("nome", ""))
         resultado = {"quando": quando, "ok": True,
                      "segundos": round(time.time() - comeco, 1),
                      "texto": (saida or {}).get("texto", ""),
@@ -288,7 +308,7 @@ def rodar(ident, executor, motor_ligado):
     return {"ok": resultado["ok"], **resultado}
 
 
-def _laco(executor, motor_ligado, parar):
+def _laco(executor, motor_ligado, parar, soul_executor=None):
     """Confere de minuto em minuto quem esta na hora de rodar.
 
     Uma tarefa por vez, de proposito: o motor roda com --parallel 1, entao
@@ -305,16 +325,16 @@ def _laco(executor, motor_ligado, parar):
                 except Exception:
                     continue
                 if quando <= agora:
-                    rodar(t["id"], executor, motor_ligado)
+                    rodar(t["id"], executor, motor_ligado, soul_executor)
         except Exception:
             pass                                 # o laco nunca pode morrer
         parar.wait(30)
 
 
-def iniciar(executor, motor_ligado):
+def iniciar(executor, motor_ligado, soul_executor=None):
     """Sobe o relogio em segundo plano. Chamado uma vez, na subida do servidor."""
     parar = threading.Event()
-    linha = threading.Thread(target=_laco, args=(executor, motor_ligado, parar),
+    linha = threading.Thread(target=_laco, args=(executor, motor_ligado, parar, soul_executor),
                              daemon=True, name="agenda")
     linha.start()
     return parar
@@ -367,16 +387,24 @@ def artefatos(limite=200):
         item["pasta"] = str(p.parent)
         try:
             if p.is_file():
+                estat = p.stat()
                 item["existe"] = True
-                item["kb"] = round(p.stat().st_size / 1024, 1)
+                item["kb"] = round(estat.st_size / 1024, 1)
+                item["bytes"] = estat.st_size
+                item["modificado"] = datetime.datetime.fromtimestamp(
+                    estat.st_mtime).isoformat(timespec="seconds")
             else:
                 # Pode ter sido apagado ou movido depois. Dizer isso e melhor
                 # que mostrar um item que nao abre.
                 item["existe"] = False
                 item["kb"] = 0
+                item["bytes"] = 0
+                item["modificado"] = ""
         except Exception:
             item["existe"] = False
             item["kb"] = 0
+            item["bytes"] = 0
+            item["modificado"] = ""
         saida.append(item)
 
     saida.sort(key=lambda x: x.get("quando", ""), reverse=True)

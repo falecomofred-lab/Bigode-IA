@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """HUGGING FACE — o motor que cobra por token, nao por segundo
 Venure · venure.com.br
 
@@ -178,28 +179,35 @@ def conversar(messages, model=None, temperature=0.45, max_tokens=1200,
             tool_choice="auto" if tools else None,
         )
 
-        for item in corrente:
-            try:
-                delta = item.choices[0].delta
-            except Exception:
-                continue
+        try:
+            for item in corrente:
+                try:
+                    delta = item.choices[0].delta
+                except Exception:
+                    continue
 
-            texto = getattr(delta, "content", None)
-            if texto:
-                pedacos.append(texto)
-                if ao_receber:
-                    ao_receber("".join(pedacos))
+                texto = getattr(delta, "content", None)
+                if texto:
+                    pedacos.append(texto)
+                    if ao_receber:
+                        ao_receber("".join(pedacos))
 
-            for tc in (getattr(delta, "tool_calls", None) or []):
-                indice = getattr(tc, "index", 0) or 0
-                atual = chamadas.setdefault(indice, {"nome": "", "args": ""})
-                funcao = getattr(tc, "function", None)
-                nome = getattr(funcao, "name", None) if funcao else None
-                args = getattr(funcao, "arguments", None) if funcao else None
-                if nome:
-                    atual["nome"] = nome
-                if args:
-                    atual["args"] += args
+                for tc in (getattr(delta, "tool_calls", None) or []):
+                    indice = getattr(tc, "index", 0) or 0
+                    atual = chamadas.setdefault(indice, {"nome": "", "args": ""})
+                    funcao = getattr(tc, "function", None)
+                    nome = getattr(funcao, "name", None) if funcao else None
+                    args = getattr(funcao, "arguments", None) if funcao else None
+                    if nome:
+                        atual["nome"] = nome
+                    if args:
+                        atual["args"] += args
+        except Exception as exc_stream:
+            if not pedacos and not chamadas:
+                return conversar(messages, model=model, temperature=temperature,
+                                 max_tokens=max_tokens, tools=tools,
+                                 ao_receber=ao_receber, fluxo=False)
+            raise
 
     except HuggingFaceError:
         raise

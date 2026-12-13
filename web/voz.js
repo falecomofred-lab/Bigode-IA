@@ -1,3 +1,4 @@
+// Venure.com.br - Tecnologia
 /* VOZ DA VENURE — uma captação, três telas
    Bigode (web e barra lateral do Chrome) e Pipi IA
    venure.com.br · 17/09/2026

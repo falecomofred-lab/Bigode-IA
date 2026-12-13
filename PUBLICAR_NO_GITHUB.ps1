@@ -38,7 +38,8 @@ $projetos = @(
                   "memoria/fatos.json", "memoria/medicoes.jsonl", "chroma_db/",
                   "producao_blender/", "estudio/", "Claude outputs/", "auditoria/",
                   "_QUARENTENA_*/", "LINK_FIXO.txt", "PERIGO_APAGA_E_RECRIA_REPOS.ps1",
-                  "Arquivos GGUF/", "*.gguf", "python/") },
+                  "Arquivos GGUF/", "*.gguf", "python/",
+                  "memoria/tarefas_exec/", "memoria/avisos.json", "producao_tarefas/") },
   @{ Nome = "Pipi IA"; Pasta = (Join-Path $raiz "Pipi IA")
      Url  = "https://github.com/falecomofred-lab/Pipi-IA.git"
      Garantir = @("config.json", "usuarios.json", "modal.json", "cloudflare.json", "ponte.txt",
@@ -47,7 +48,7 @@ $projetos = @(
 )
 
 # Arquivos que NUNCA podem estar no envio (nome exato, em qualquer pasta)
-$nomesProibidos = '(^|/)(config\.json|config\.local\.json|conexoes\.json|usuarios\.json|modal\.json|cloudflare\.json|ponte\.txt|motor_remoto\.txt|motor\.chave|fatos\.json|medicoes\.jsonl|LINK_FIXO\.txt|\.env)$|\.(bak|pem|key|gguf|wav)$|(^|/)(\.git-antigo|conversas/|Historico/|memoria/projetos/|chroma_db/|producao_blender/)'
+$nomesProibidos = '(^|/)(config\.json|config\.local\.json|conexoes\.json|usuarios\.json|modal\.json|cloudflare\.json|ponte\.txt|motor_remoto\.txt|motor\.chave|fatos\.json|medicoes\.jsonl|LINK_FIXO\.txt|avisos\.json|\.env)$|\.(bak|pem|key|gguf|wav)$|(^|/)(\.git-antigo|conversas/|Historico/|memoria/projetos/|memoria/tarefas_exec/|producao_tarefas/|chroma_db/|producao_blender/)'
 
 # Formato de chave conhecido (Hugging Face, OpenAI, GitHub, Google, AWS, chave privada)
 $formatos = 'hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|GOCSPX-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----'

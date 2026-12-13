@@ -4725,6 +4725,18 @@ class Handler(BaseHTTPRequestHandler):
             "/api/perfis-ia": lambda: self._json(estado_perfis_ia()),
             "/api/soul/estado": lambda: self._json(__import__("soul_wordpress").estado()),
             "/api/soul/jobs": lambda: self._json({"jobs": __import__("soul_wordpress").listar_jobs()}),
+            # O DIARIO DE BORDO                                  (27/11/2026)
+            #   A tela pergunta "o que aconteceu depois do evento N?" e
+            #   recebe so o que falta -- nao a lista inteira a cada 2s.
+            "/api/soul/diario": lambda: self._json({
+                "ok": True,
+                #   `self._param` e o jeito da casa de ler query; eu tinha
+                #   escrito `urllib.parse.parse_qs(partes.query)`, com uma
+                #   variavel que nao existe neste escopo e um modulo que
+                #   nem esta importado aqui. So apareceu no py_compile.
+                "eventos": __import__("soul_diario").desde(
+                    int(self._param("desde") or 0)),
+                "ultimo": __import__("soul_diario").ultimo_numero()}),
             # Desenho: o que existe e se da para usar agora.
             #
             # Fica separado de /api/modelos de proposito. Sao duas familias
@@ -5010,11 +5022,8 @@ class Handler(BaseHTTPRequestHandler):
                 import soul_wordpress
                 tema = str(dados.get("tema") or "").strip()
                 urls = list(dados.get("urls") or [])
-                fontes, relatorio = soul_wordpress.coletar_fontes_com_relatorio(tema, urls)
-                return self._enviar(200, *self._json({"ok": True, "fontes": fontes, "total": len(fontes),
-                                                      "estudos": relatorio.get("estudos", 0),
-                                                      "mensagem": relatorio.get("mensagem", ""),
-                                                      "relatorio": relatorio}))
+                fontes = soul_wordpress.coletar_fontes(tema, urls)
+                return self._enviar(200, *self._json({"ok": True, "fontes": fontes, "total": len(fontes)}))
             except Exception as erro:
                 return self._enviar(400, *self._json({"ok": False, "erro": str(erro)[:350]}))
 
@@ -5024,13 +5033,45 @@ class Handler(BaseHTTPRequestHandler):
                 tema = str(dados.get("tema") or "").strip()
                 urls = list(dados.get("urls") or [])
 
-                def _llm_soul(mensagens):
+                def _llm_soul(mensagens, temperatura=0.35):
                     cfg = config()
+                    # 0. O REDATOR DO SOUL TEM MOTOR PRÓPRIO    (01/12/2026)
+                    #
+                    #   Até hoje o Soul escrevia com o mesmo motor da conversa
+                    #   -- que é o Qwen2.5-CODER. Um modelo de código redigindo
+                    #   farmacologia e direito em português. É a causa de raiz
+                    #   do "texto com cara de IA" e do redator que delira;
+                    #   nenhum reforço de prompt alcança isso.
+                    #
+                    #   O perfil `redator` (Qwen3 32B, L40S) entra AQUI e só
+                    #   aqui: a conversa do dia a dia continua na L4 barata.
+                    #   Pagar L40S por hora para responder "bom dia" seria
+                    #   trocar um problema por uma fatura.
+                    #
+                    #   Se o perfil não estiver publicado, ou se a chamada
+                    #   falhar, o fluxo segue para o Hugging Face e depois
+                    #   para o motor local, exatamente como antes. Motor novo
+                    #   que não responde não pode deixar o Fred sem artigo.
+                    _red = ((cfg.get("modal") or {}).get("perfis")
+                            or {}).get("redator") or {}
+                    if _red.get("url"):
+                        try:
+                            import modal_cliente
+                            _r = modal_cliente.gerar(
+                                {"modal": dict(_red, ativo=True,
+                                               perfil="redator")},
+                                mensagens, temperatura=temperatura,
+                                max_tokens=4096, timeout=1800)
+                            _t = str(_r.get("texto") or "").strip()
+                            if len(_t) > 100:
+                                return _t
+                        except Exception:
+                            pass
                     # 1. Se Hugging Face estiver ativo, gera com Llama 3.3 70B em ~15s
                     if cfg.get("huggingface", {}).get("ativo") and huggingface_cliente.configurado():
                         try:
                             resp, _ = huggingface_cliente.conversar(
-                                mensagens, temperature=0.35, max_tokens=4096, fluxo=False)
+                                mensagens, temperature=temperatura, max_tokens=4096, fluxo=False)
                             if resp and len(resp.strip()) > 100:
                                 return resp
                         except Exception:
@@ -5038,11 +5079,9 @@ class Handler(BaseHTTPRequestHandler):
                     # 2. Fallback para chamar_modelo local
                     return chamar_modelo(
                         mensagens, lambda _texto: None, com_ferramentas=False,
-                        temperatura=0.35, max_tokens=4096)[0]
+                        temperatura=temperatura, max_tokens=4096)[0]
 
-                # (13/12) as fontes que o Fred aprovou no passo 2 vem junto
-                artigo = soul_wordpress.gerar_artigo(tema, _llm_soul, urls_fontes=urls,
-                                                     fontes_aprovadas=dados.get("fontes") or None)
+                artigo = soul_wordpress.gerar_artigo(tema, _llm_soul, urls_fontes=urls)
                 return self._enviar(200, *self._json({"ok": True, "artigo": artigo}))
             except Exception as erro:
                 return self._enviar(400, *self._json({"ok": False, "erro": str(erro)[:350]}))
@@ -7179,18 +7218,14 @@ MANIFESTO = {
     "theme_color": "#0A0C11",
     # Os de fundo creme sao os que aparecem na barra de tarefas e no menu
     # Iniciar. O recorte transparente sumia no fundo escuro do Windows.
-    #
-    # O ICONE DO APP E A FOTO DO GATO, SOBRE VERDE CLARO, E FICA ASSIM.
-    # Homenagem do Fred ao gato dele e a Pipi. A marca nova (a mancha do
-    # bigode) fica na aba do navegador e no selo do menu, nunca aqui.
     "icons": [
-        {"src": "/favicon-192.png?v=5", "sizes": "192x192", "type": "image/png",
+        {"src": "/favicon-192.png?v=3", "sizes": "192x192", "type": "image/png",
          "purpose": "any"},
-        {"src": "/favicon-512.png?v=5", "sizes": "512x512", "type": "image/png",
+        {"src": "/favicon-512.png?v=3", "sizes": "512x512", "type": "image/png",
          "purpose": "any"},
-        {"src": "/icone-192.png?v=5", "sizes": "192x192", "type": "image/png",
+        {"src": "/icone-192.png", "sizes": "192x192", "type": "image/png",
          "purpose": "maskable"},
-        {"src": "/icone-512.png?v=5", "sizes": "512x512", "type": "image/png",
+        {"src": "/icone-512.png", "sizes": "512x512", "type": "image/png",
          "purpose": "maskable"},
     ],
 }

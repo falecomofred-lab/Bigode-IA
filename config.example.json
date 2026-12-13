@@ -41,5 +41,6 @@
   "contexto": 8192,
   "threads": 8,
   "aguardar_modelo_seg": 900,
-  "acesso_rede": true
+  "acesso_rede": true,
+  "auto_connect": true
 }

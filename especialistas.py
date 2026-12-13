@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 ESPECIALISTAS — versões do Bigode treinadas para um assunto só.
 

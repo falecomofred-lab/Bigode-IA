@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """O LADO DE CÁ DA MEMÓRIA NA PLACA — só urllib, nenhuma biblioteca nova
 Venure · venure.com.br · 20/09/2026
 

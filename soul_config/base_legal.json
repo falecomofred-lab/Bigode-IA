@@ -1,0 +1,125 @@
+{
+  "verificado_em": "2026-11-30",
+  "responsavel": "Frederico Ferreira (atualizar a cada mudança da Anvisa/STJ)",
+  "aviso": "O redator só pode citar normas desta lista, com o número, o status e o escopo exatamente como estão aqui. Norma ausente = não citar.",
+  "normas": [
+    {
+      "id": "RDC_1015_2026",
+      "nome": "RDC nº 1.015/2026 (Anvisa)",
+      "aliases": ["RDC 1.015/2026", "RDC 1015/2026", "RDC nº 1.015", "RDC 1015"],
+      "status": "vigente",
+      "vigencia": "desde 04/05/2026",
+      "escopo": "medicinal",
+      "o_que_cobre": "Fabricação, importação, comercialização, prescrição e dispensação de produtos de Cannabis para uso medicinal humano. Substituiu integralmente a RDC nº 327/2019.",
+      "pontos_chave": [
+        "Produtos com THC menor ou igual a 0,2%: Receita de Controle Especial.",
+        "Produtos com THC acima de 0,2%: Notificação de Receita A; o critério clínico passou a ser 'doenças debilitantes graves e que ameaçam a vida' (antes: cuidados paliativos).",
+        "Produtos com THC acima de 0,2% são contraindicados para menores de 18 anos, gestantes e lactantes.",
+        "Vias de administração ampliadas: dermatológica, sublingual, bucal e inalatória (além da oral)."
+      ],
+      "fontes": [
+        "https://www.lex.com.br/resolucao-anvisa-no-1-015-de-2-de-fevereiro-de-2026/",
+        "https://www.scielo.br/j/csc/a/9nHffYHqsjd9MV8f5ZGZF9x/",
+        "https://site.cff.org.br/noticia/Noticias-gerais/09/03/2026/anvisa-atualiza-regras-para-dispensacao-de-produtos-a-base-de-cannabis-em-farmacias"
+      ]
+    },
+    {
+      "id": "RDC_327_2019",
+      "nome": "RDC nº 327/2019 (Anvisa)",
+      "aliases": ["RDC 327/2019", "RDC 327", "RDC nº 327"],
+      "status": "revogada",
+      "vigencia": "de 2019 até 03/05/2026; substituída pela RDC nº 1.015/2026 em 04/05/2026",
+      "escopo": "medicinal",
+      "o_que_cobre": "Primeiro marco que criou a categoria 'produto de Cannabis' (autorização sanitária, venda em farmácias). Só pode ser citada no passado, como norma revogada.",
+      "pontos_chave": [],
+      "fontes": [
+        "https://chambers.com/articles/medicinal-cannabis-new-anvisa-resolutions-redefine-the-brazilian-pharmaceutical-market"
+      ]
+    },
+    {
+      "id": "RDC_660_2022",
+      "nome": "RDC nº 660/2022 (Anvisa)",
+      "aliases": ["RDC 660/2022", "RDC 660", "RDC nº 660"],
+      "status": "vigente",
+      "vigencia": "vigente; revisão anunciada pela Anvisa",
+      "escopo": "medicinal",
+      "o_que_cobre": "Importação excepcional de produtos derivados de Cannabis por pessoa física, para uso próprio, mediante prescrição.",
+      "pontos_chave": [],
+      "fontes": [
+        "https://www.conjur.com.br/?p=886182"
+      ]
+    },
+    {
+      "id": "RDC_1011_2026",
+      "nome": "RDC nº 1.011/2026 (Anvisa)",
+      "aliases": ["RDC 1.011/2026", "RDC 1011/2026", "RDC 1011"],
+      "status": "vigente",
+      "vigencia": "desde 04/08/2026",
+      "escopo": "listas de controle",
+      "o_que_cobre": "Atualiza o Anexo I (listas) da Portaria SVS/MS nº 344/1998, criando exceções para Cannabis de baixo teor de THC (até 0,3%) para viabilizar cultivo regulado.",
+      "pontos_chave": [],
+      "fontes": ["https://www.mattosfilho.com.br/unico/anvisa-cannabis-medicinal/"]
+    },
+    {
+      "id": "RDC_1012_2026",
+      "nome": "RDC nº 1.012/2026 (Anvisa)",
+      "aliases": ["RDC 1.012/2026", "RDC 1012/2026", "RDC 1012"],
+      "status": "vigente",
+      "vigencia": "desde 04/08/2026",
+      "escopo": "pesquisa",
+      "o_que_cobre": "Cultivo de Cannabis sativa L. exclusivamente para pesquisa, por pessoa jurídica, com Autorização Especial; admite variedades com THC acima de 0,3%.",
+      "pontos_chave": [],
+      "fontes": ["https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/controlados/copy2_of_PR1012e1013_1.ed.pdf/@@display-file/file"]
+    },
+    {
+      "id": "RDC_1013_2026",
+      "nome": "RDC nº 1.013/2026 (Anvisa)",
+      "aliases": ["RDC 1.013/2026", "RDC 1013/2026", "RDC 1013"],
+      "status": "vigente",
+      "vigencia": "desde 04/08/2026",
+      "escopo": "cultivo medicinal/farmacêutico",
+      "o_que_cobre": "Cultivo, por pessoa jurídica, de Cannabis sativa L. com THC total menor ou igual a 0,3% (nas inflorescências secas, peso por peso), exclusivamente para fins medicinais, farmacêuticos e/ou de pesquisa. Não há previsão legal de cultivo por pessoa física.",
+      "pontos_chave": ["O limite de 0,3% é botânico/agrícola (planta). Não confundir com o limite de 0,2% da RDC nº 1.015/2026, que é do produto e define o tipo de receita."],
+      "fontes": [
+        "https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/2026/anvisa-inicia-implementacao-de-normas-decorrentes-de-decisao-do-stj/OrientaesparaocultivodeCannabis1edicao.pdf",
+        "https://www.congressoemfoco.com.br/amp/noticia/116061/anvisa-publica-resolucao-que-regula-cultivo-de-cannabis-medicinal"
+      ]
+    },
+    {
+      "id": "RDC_1014_2026",
+      "nome": "RDC nº 1.014/2026 (Anvisa)",
+      "aliases": ["RDC 1.014/2026", "RDC 1014/2026", "RDC 1014"],
+      "status": "vigente",
+      "vigencia": "em vigor desde a publicação (fev/2026); edital de chamamento para associações ainda pendente em set/2026",
+      "escopo": "sandbox regulatório",
+      "o_que_cobre": "Institui Ambiente Regulatório Experimental (sandbox) para testar, em pequena escala e sob supervisão da Anvisa, atividades com Cannabis para fins medicinais, incluindo associações de pacientes.",
+      "pontos_chave": [],
+      "fontes": ["https://www.migalhas.com.br/depeso/463210/sandbox-da-cannabis-regula-mas-nao-libera"]
+    },
+    {
+      "id": "PORTARIA_344_1998",
+      "nome": "Portaria SVS/MS nº 344/1998",
+      "aliases": ["Portaria 344/98", "Portaria 344/1998", "Portaria nº 344"],
+      "status": "vigente (listas atualizadas pela RDC nº 1.011/2026)",
+      "vigencia": "vigente",
+      "escopo": "listas de controle",
+      "o_que_cobre": "Regulamento técnico de substâncias e medicamentos sujeitos a controle especial; seu Anexo I traz as listas (ex.: Lista E, plantas proscritas; Lista C1, outras substâncias sujeitas a controle especial).",
+      "pontos_chave": ["Não confundir as listas da Portaria 344/98 com as listas da Convenção Única da ONU de 1961: são instrumentos diferentes."],
+      "fontes": ["https://www.gov.br/anvisa/pt-br/composicao/diretoria-colegiada/reunioes-da-diretoria/votos/2026/rop-1.2026/2-6-dp.pdf"]
+    },
+    {
+      "id": "STJ_IAC16",
+      "nome": "STJ, IAC nº 16 (nov/2024)",
+      "aliases": ["IAC 16", "IAC16", "decisão do STJ de 2024"],
+      "status": "vinculante",
+      "vigencia": "desde nov/2024",
+      "escopo": "cânhamo industrial",
+      "o_que_cobre": "O STJ admitiu plantio, cultivo, industrialização e comercialização de cânhamo industrial (THC inferior a 0,3%) por pessoas jurídicas, para fins exclusivamente medicinais e farmacêuticos, e determinou que Anvisa e União regulamentassem.",
+      "pontos_chave": [],
+      "fontes": ["https://www.gov.br/anvisa/pt-br/composicao/diretoria-colegiada/reunioes-da-diretoria/votos/2026/rop-1.2026/2-6-dire4.pdf"]
+    }
+  ],
+  "pendencias_de_verificacao": [
+    "Resolução publicada no DOU em 13/05/2026 que altera pontos das RDCs nº 1.013 e nº 1.015: número ainda não registrado aqui. Até registrar, o redator NÃO pode citar essa alteração."
+  ]
+}

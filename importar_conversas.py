@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """IMPORTAR CONVERSAS — Bigode IA
 
 Pega as conversas que voce ja teve com Claude, ChatGPT ou Gemini e transforma

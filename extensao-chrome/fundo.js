@@ -1,3 +1,4 @@
+// Venure.com.br - Tecnologia
 /* Bigode — Venure
    Service worker: abre o painel e alimenta o Bigode com o conteúdo da página. */
 
@@ -49,9 +50,14 @@ async function guardarToken(base, valor) {
 }
 
 async function cabecalhos(extra) {
+  const base = await endereco();
+  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base);
+  const { chaves } = await chrome.storage.local.get('chaves');
+  const pareada = local && chaves && chaves[base];
   const t = await token();
   const h = Object.assign({}, extra || {});
-  if (t) h['X-Cerebro-Sessao'] = t;
+  if (pareada) h['X-Cerebro-Chave'] = pareada;
+  else if (t) h['X-Cerebro-Sessao'] = t;
   return h;
 }
 
@@ -88,6 +94,10 @@ const MODELOS = {
 };
 
 chrome.contextMenus.onClicked.addListener(async (info, aba) => {
+  // Pré-checa o serviço antes de encaminhar a ação. O conteúdo fica guardado
+  // localmente se o Bigode estiver offline; o painel mostra o estado e pode
+  // entregá-lo depois que a conexão voltar.
+  await verificarConexaoMenu();
   let texto = info.selectionText || '';
 
   /* sem seleção: pega o texto visível da página */
@@ -153,7 +163,17 @@ chrome.contextMenus.onClicked.addListener(async (info, aba) => {
    pode variar; o resto sai. */
 function ehOProprioBigode(url) {
   const u = url || '';
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(u)) return true;
+  /* 03/11: antes, QUALQUER endereco localhost contava como "o Bigode" --
+     inclusive os seus projetos rodando em localhost:5000, :8000, :8080.
+     O Bigode se recusava a ler essas abas ("a unica aba aberta e a tela do
+     proprio Bigode"). Agora so a PORTA do Bigode (7000, ou a configurada). */
+  let porta = '7000';
+  try {
+    const m = (ENDERECO_ATUAL || '').match(/:(\d+)\/?$/);
+    if (m) porta = m[1];
+  } catch (e) { /* fica a 7000 */ }
+  const local = u.match(/^https?:\/\/(localhost|127\.0\.0\.1)(?::(\d+))?(\/|$)/i);
+  if (local && (local[2] || '80') === porta) return true;
   try {
     const base = (ENDERECO_ATUAL || '').replace(/\/+$/, '');
     if (base && u.replace(/\/+$/, '').startsWith(base)) return true;
@@ -263,6 +283,25 @@ async function executarNaPagina(acao, args) {
     }
   }
 
+  /* FOTO DA TELA (02/11)
+     O navegador_ver entrega a LISTA de elementos; ela nao mostra se o clique
+     abriu um modal, se apareceu erro em vermelho, se o layout quebrou. A foto
+     mostra. O Chrome so fotografa a aba VISIVEL da janela, entao a aba de
+     trabalho vem para a frente antes. JPEG 60% fica entre 60 e 200 KB. */
+  if (acao === 'foto') {
+    try {
+      if (!aba.active) {
+        await chrome.tabs.update(aba.id, { active: true });
+        await new Promise(ok => setTimeout(ok, 350));
+      }
+      const imagem = await chrome.tabs.captureVisibleTab(aba.windowId,
+        { format: 'jpeg', quality: 60 });
+      return 'IMAGEM:' + imagem + '\nENDERECO:' + (aba.url || '');
+    } catch (e) {
+      return 'Não consegui fotografar a aba: ' + e.message;
+    }
+  }
+
   await garantirScript(aba.id);
   try {
     const r = await chrome.tabs.sendMessage(aba.id, { tipo: 'cerebro-acao', acao, args });
@@ -301,6 +340,59 @@ chrome.runtime.onMessage.addListener((msg, _rem, responder) => {
 let ligado = false;
 let motivo = 'iniciando';
 let ocupado = false;
+let ultimaTentativaPareamento = 0;
+
+async function verificarConexaoMenu() {
+  const base = await endereco();
+  const corte = new AbortController();
+  const timer = setTimeout(() => corte.abort(), 3500);
+  try {
+    const r = await fetch(base + '/api/login/estado', {
+      cache: 'no-store', signal: corte.signal,
+    });
+    return r.ok;
+  } catch (e) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function conectarAutomaticamente(base, sessao) {
+  if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base) || !sessao)
+    return false;
+  const { chaves } = await chrome.storage.local.get('chaves');
+  if (chaves && chaves[base]) return true;
+  const agora = Date.now();
+  if (agora - ultimaTentativaPareamento < 30000) return false;
+  ultimaTentativaPareamento = agora;
+
+  const corte = new AbortController();
+  const timer = setTimeout(() => corte.abort(), 4000);
+  try {
+    const cfg = await fetch(base + '/api/extensao/config', {
+      cache: 'no-store', signal: corte.signal,
+    });
+    if (!cfg.ok || (await cfg.json()).auto_connect !== true) return false;
+    const r = await fetch(base + '/api/extensao/parear', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Cerebro-Sessao': sessao },
+      body: '{}', cache: 'no-store', signal: corte.signal,
+    });
+    if (!r.ok) return false;
+    const d = await r.json();
+    if (!d || !d.ok || !d.token) return false;
+    const atuais = await chrome.storage.local.get('chaves');
+    const novas = atuais.chaves || {};
+    novas[base] = d.token;
+    await chrome.storage.local.set({ chaves: novas });
+    return true;
+  } catch (e) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function bater() {
   const base = await endereco();
@@ -311,6 +403,10 @@ async function bater() {
            + 'e-mail e a senha do Bigode.';
     return 5000;
   }
+  // Após o primeiro login, refaz o pareamento automaticamente neste
+  // computador. A extensão envia a sessão existente; a chave-mestra nunca
+  // é lida nem armazenada pelo Chrome.
+  await conectarAutomaticamente(base, t);
   /* Quando o Bigode está em outra máquina, esta chamada atravessa a rede.
      A espera longa de 25s do lado do servidor é de propósito — é o que
      evita mil pedidos por minuto —, mas a rede pode cair no meio sem

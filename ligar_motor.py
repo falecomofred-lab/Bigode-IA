@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """LIGAR O MOTOR NA GPU   -   celula 6
 
 Sobe o llama_cpp.server na porta 8082, com TODAS as camadas na placa.

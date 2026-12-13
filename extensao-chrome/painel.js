@@ -1,3 +1,4 @@
+// Venure.com.br - Tecnologia
 /* Painel lateral do Bigode — Venure
    ---------------------------------------------------------------------
    Três estados, um de cada vez:
@@ -88,13 +89,20 @@ async function vivo() {
 async function crachaValido() {
   const t = await pegarToken();
   if (!t) return false;
+  /* 03/11: era /api/navegador/pendentes. Aquela rota e a "espera longa" do
+     fundo.js: o servidor SEGURA a resposta por ate 25 s quando nao ha acao.
+     Resultado: toda vez que o painel abria, ficava 25 s parado antes de
+     decidir o que mostrar. /api/eu responde na hora e diz quem esta logado. */
   try {
-    const r = await fetch(base + '/api/navegador/pendentes', {
-      headers: { 'X-Cerebro-Sessao': t }, cache: 'no-store',
+    const c = new AbortController();
+    const relogio = setTimeout(() => c.abort(), 6000);
+    const r = await fetch(base + '/api/eu', {
+      headers: { 'X-Cerebro-Sessao': t }, cache: 'no-store', signal: c.signal,
     });
+    clearTimeout(relogio);
     if (!r.ok || r.redirected) return false;
-    await r.json();
-    return true;
+    const d = await r.json();
+    return !!(d && d.email);
   } catch (e) { return false; }
 }
 
@@ -116,7 +124,8 @@ async function decidir() {
 
   if (await crachaValido()) {
     mostrarTela('dentro');
-    if ($('quadro').src !== base + '/') $('quadro').src = base + '/';
+    const destino = base + '/?via=extensao';
+    if ($('quadro').getAttribute('src') !== destino) $('quadro').src = destino;
     setTimeout(entregarPendente, 1200);
     return;
   }
@@ -168,15 +177,36 @@ async function entrar() {
   // Guarda o crachá NO ENDEREÇO em que o login aconteceu. Assim o login
   // deste computador e o de outra máquina convivem, e alternar entre eles
   // não pede senha de novo.
+  let pareada = false;
   {
     const base = await pegarEndereco();          // ver a nota em pegarToken
     const guardados = await chrome.storage.local.get('tokens');
     const tokens = guardados.tokens || {};
     tokens[base] = d.token;
     await chrome.storage.local.set({ tokens, usuario: d.nome || email });
+    // Pareamento local silencioso após login normal: usa o crachá recém-
+    // emitido, e guarda uma credencial HMAC restrita para chamadas do worker.
+    // Destinos remotos continuam usando a sessão normal.
+    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base)) {
+      try {
+        const pareamento = await fetch(base + '/api/extensao/parear', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cerebro-Sessao': d.token },
+          body: '{}', cache: 'no-store'
+        });
+        const par = await pareamento.json();
+        if (pareamento.ok && par && par.ok && par.token) {
+          const atuais = await chrome.storage.local.get('chaves');
+          const chaves = atuais.chaves || {};
+          chaves[base] = par.token;
+          await chrome.storage.local.set({ chaves });
+          pareada = true;
+        }
+      } catch (e) { /* compatibilidade com versões antigas do servidor */ }
+    }
   }
   $('senha').value = '';                       // a senha morre aqui
-  recado('Conectado. Vou acompanhar o Bigode por este Chrome.', 'bom');
+  recado(pareada ? 'Conectado e pareado automaticamente neste computador.'
+                 : 'Conectado. A sessão está ativa; o pareamento automático local não foi aceito por esta versão do servidor.', 'bom');
   setTimeout(decidir, 500);
 }
 

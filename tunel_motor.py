@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """MODO HIBRIDO: A PLACA AQUI, OS SEUS ARQUIVOS AI   -   celula 8-B
 
 Publica o MOTOR (porta 8082) em vez do Bigode (7000).

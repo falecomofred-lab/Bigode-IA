@@ -1,3 +1,4 @@
+// Venure.com.br - Tecnologia
 /* Bigode — Venure
    Executa as ações na página e mostra o cursor se movendo, para você acompanhar. */
 
@@ -13,6 +14,10 @@ let cursor, aviso, marca;
 function criarEnfeites() {
   if (cursor) return;
 
+  const host = document.createElement('div');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;contain:layout style;';
+  const shadow = host.attachShadow({ mode: 'closed' });
   const estilo = document.createElement('style');
   estilo.textContent = `
     .Bigode-cursor{position:fixed;z-index:2147483647;width:26px;height:26px;
@@ -36,7 +41,7 @@ function criarEnfeites() {
       transition:.25s;display:flex;align-items:center;gap:9px;max-width:80vw}
     .Bigode-aviso.on{opacity:1}
     .Bigode-aviso b{color:#2DD4BF;font-weight:600;font-size:11px;letter-spacing:1.5px}`;
-  document.documentElement.appendChild(estilo);
+  shadow.appendChild(estilo);
 
   // OS NOMES PRECISAM BATER COM O CSS ACIMA            (13/09)
   //
@@ -61,7 +66,8 @@ function criarEnfeites() {
   aviso = document.createElement('div');
   aviso.className = 'Bigode-aviso';
 
-  document.documentElement.append(cursor, marca, aviso);
+  shadow.append(cursor, marca, aviso);
+  document.documentElement.appendChild(host);
 }
 
 function dizer(texto) {

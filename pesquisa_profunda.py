@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """Pesquisa aprofundada nativa do Bigode IA.
 
 O módulo pesquisa em várias consultas, abre fontes encontradas e pede ao modelo

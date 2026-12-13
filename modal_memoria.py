@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """A MEMÓRIA DO BIGODE NA PLACA — indexar e ranquear, num container só
 Venure · venure.com.br · 20/09/2026
 

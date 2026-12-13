@@ -1,3 +1,4 @@
+// Venure.com.br - Tecnologia
 /* Bigode — Venure · opções da extensão
 
    DOIS DESTINOS, UM CLIQUE

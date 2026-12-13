@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Entrar — Bigode IA</title>
-<link rel="icon" type="image/x-icon" href="/favicon.ico?v=4">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4">
+<link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
 <meta name="theme-color" content="#0A0C11">
+<link rel="stylesheet" href="/venure.css">
 <style>
 :root{--bg:#0A0C11;--sup:#11141B;--sup2:#161A23;--linha:#1D222C;--linha2:#2A313E;
       --txt:#ECEFF4;--txt2:#A3ACBB;--mudo:#6E7889;--fraco:#4B5464;
@@ -106,6 +107,9 @@ svg{display:block;flex-shrink:0}
 .rodape button:hover{text-decoration:underline}
 .nota{text-align:center;margin-top:22px;font-size:11.5px;color:var(--fraco);
       line-height:1.7}
+.rodape-venure{text-align:center;margin-top:16px;font-size:11px;color:var(--mudo)}
+.rodape-venure a{color:inherit;text-decoration:none}
+.rodape-venure a:hover{color:var(--ac);text-decoration:underline}
 .primeiro{background:#12212A;border:1px solid #2A4A55;border-radius:12px;
           padding:13px 15px;font-size:13px;color:var(--txt2);margin-bottom:20px;
           line-height:1.6}
@@ -133,21 +137,31 @@ svg{display:block;flex-shrink:0}
     <div class="ou" id="ou">OU</div>
 
     <form id="forma">
+      <!-- O `for` LIGA O ROTULO AO CAMPO                      (04/10/2026)
+           Os <label> existiam, mas sem `for` e sem envolver o <input>.
+           Visualmente parece certo; para o leitor de tela, o campo nao
+           tem nome -- ele anuncia "caixa de texto, em branco". Numa tela
+           de login isso trava o acesso, nao atrapalha. WCAG 1.3.1 e
+           3.3.2, nivel A. Clicar no rotulo passa a focar o campo tambem. -->
       <div class="campo" id="campoNome" style="display:none">
-        <label>Seu nome</label>
+        <label for="nome">Seu nome</label>
         <input id="nome" autocomplete="name" placeholder="Frederico">
       </div>
       <div class="campo">
-        <label>E-mail</label>
+        <label for="email">E-mail</label>
         <input id="email" type="email" autocomplete="username"
                placeholder="voce@venure.com.br" required>
       </div>
       <div class="campo">
-        <label>Senha</label>
+        <label for="senha">Senha</label>
         <div class="senha-linha">
           <input id="senha" type="password" autocomplete="current-password"
                  placeholder="••••••••" required>
-          <button type="button" class="olho" id="verSenha" title="Mostrar"></button>
+          <!-- Botao sem texto dentro: o `title` nao e lido de forma
+               confiavel. aria-label da o nome, aria-pressed da o estado. -->
+          <button type="button" class="olho" id="verSenha"
+                  aria-label="Mostrar a senha" aria-pressed="false"
+                  title="Mostrar"></button>
         </div>
       </div>
       <button class="principal" id="botao">Entrar</button>
@@ -165,6 +179,7 @@ svg{display:block;flex-shrink:0}
     Suas conversas, seus projetos e sua senha<br>
     ficam no seu computador — nunca saem dele.
   </div>
+  <footer class="rodape-venure"><p><a href="https://venure.com.br" target="_blank" rel="noopener">Venure.com.br - Tecnologia</a></p></footer>
 </div>
 
 <script>
@@ -195,7 +210,13 @@ function recado(txt,bom){
 
 async function inicio(){
   try{
-    const d=await(await fetch('/api/login/estado')).json();
+    const d=await(await fetch('/api/login/estado',{cache:'no-store'})).json();
+    if(d.logado){
+      if(window.caches){try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}catch(_){}}
+      if(navigator.serviceWorker){try{const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));}catch(_){}}
+      location.replace('/?entrou='+Date.now());
+      return;
+    }
     primeiroAcesso=!d.tem_conta;
     cadastroAberto=d.cadastro!==false;
     if(!cadastroAberto&&!primeiroAcesso) $('rodape').style.display='none';

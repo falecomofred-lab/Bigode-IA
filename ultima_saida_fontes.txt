@@ -1,0 +1,34 @@
+
+======================================================================
+  BASE JURIDICA DO PROJETO SOUL — CONFERENCIA DE LINKS
+======================================================================
+
+  7 fontes na base.
+
+  [ok ] RDC nº 327/2019 — fabricação, importação, prescrição e dis
+        HTTP 200  https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2019/rdc0327_09_12_2019.pdf
+
+  [ok ] RDC nº 660/2022 — importação de produto derivado de Cannab
+        HTTP 200  https://www.gov.br/pt-br/servicos/solicitar-autorizacao-para-importacao-excepcional-
+
+  [ok ] Lei nº 11.343/2006, art. 2º, parágrafo único — autorização
+        HTTP 200  https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2006/lei/l11343.htm
+
+  [ok ] Informativo de Jurisprudência n. 742 — salvo-conduto para 
+        HTTP 200  https://www.stj.jus.br/sites/portalp/Paginas/Comunicacao/Noticias/14062022-Sexta-Tur
+
+  [ok ] AgRg no RHC 153.768/MG — 6ª Turma, julgado em 28/06/2022
+        HTTP 200  https://www.lexml.gov.br/urn/urn:lex:br:superior.tribunal.justica;turma.6:acordao;rh
+
+  [ok ] Novas concessões de salvo-conduto para cultivo de Cannabis
+        HTTP 200  https://www.stj.jus.br/sites/portalp/Paginas/Comunicacao/Noticias/2023/07062023-Mini
+
+  [ ?  ] ANVISA aprova regras que cumprem decisão do STJ para produ
+        HTTP 401 — pode ser bloqueio de robo. ABRA NO NAVEGADOR: https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/2026/anvisa-a
+
+======================================================================
+  vivas: 6    duvidosas: 1    MORTAS: 0
+
+  Nenhum link morto. As duvidosas provavelmente so recusam
+  cliente que nao e navegador — confira clicando, por garantia.
+======================================================================

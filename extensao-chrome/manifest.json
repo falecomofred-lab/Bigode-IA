@@ -2,12 +2,12 @@
   "manifest_version": 3,
   "name": "Bigode IA",
   "short_name": "Bigode",
-  "version": "1.0.1",
+  "version": "1.2.0",
   "description": "Sua IA local da Venure dentro do Chrome. Analisa a página, resume e programa sem sair do navegador.",
 
   "permissions": ["sidePanel", "contextMenus", "storage", "activeTab",
                   "scripting", "tabs", "alarms", "audioCapture"],
-  "host_permissions": ["http://*/*", "https://*/*"],
+  "host_permissions": ["<all_urls>"],
 
   "background": { "service_worker": "fundo.js" },
 

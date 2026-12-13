@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 r"""
-VOZ - transcricao local de audio (Whisper)
+VOZ - transcricao local de audio (Whisper + VoiceStudio + Modal)
 
 Mesma ideia do ModelProvider: o resto do sistema so pede "transcreva este audio".
-Se houver whisper.cpp na unidade, roda 100% offline com qualidade de ChatGPT.
-Se nao houver, o frontend cai para o reconhecimento do proprio navegador.
-
-Como instalar o Whisper no pendrive:
-  D:\voz\whisper-cli.exe      (ou main.exe)  - binario do whisper.cpp
-  D:\voz\ggml-small.bin       - modelo (recomendado ggml-small ou ggml-medium)
+Ordem de prioridade:
+  1. whisper.cpp no disco (D:\voz\whisper-cli.exe + ggml-*.bin) — 100% offline
+  2. VoiceStudio local (http://127.0.0.1:3900/v1/audio/transcriptions) — 100% local e gratuito
+  3. Whisper large-v3 na Modal (voz_modal) — nuvem
+  4. Ditado do proprio navegador — ultimo recurso
 
 Venure - venure.com.br
 """
@@ -53,30 +53,12 @@ def modelo():
     return melhor
 
 
-# ----------------------------------------------------------------------
-# WHISPER NA MODAL                                            (17/09/2026)
-# ----------------------------------------------------------------------
-# O `disponivel: False` daqui embaixo foi, durante meses, o motivo real de
-# o microfone nunca funcionar direito: sem whisper.cpp no disco, a pagina
-# caia no ditado do proprio Chrome, que dentro da barra lateral da extensao
-# nem chega a gravar.
-#
-# Agora ha um terceiro caminho, e ele vem ANTES do navegador na ordem:
-#
-#     1. whisper.cpp no disco      offline, sem custo, se voce instalar
-#     2. Whisper large-v3 na Modal placa de verdade, centavos por dia
-#     3. ditado do Chrome          ultimo recurso, precisa de internet
-#
-# A ordem e essa de proposito: o que roda na sua maquina ganha do que roda
-# fora, e o que voce controla ganha do que depende do Google.
-
-
 def _config():
     """Le o config.json do Cerebro. Sem travar nada se ele nao existir."""
     import json
     try:
         return json.loads((APP_ROOT / "config.json").read_text(
-            encoding="utf-8"))
+            encoding="utf-8-sig"))
     except Exception:
         return {}
 
@@ -102,13 +84,18 @@ def _transcrever_modal(wav_bytes, idioma, url, token):
     pedido = urllib.request.Request(
         url, data=corpo, headers={"Content-Type": "application/json"})
     try:
-        # 180 s: o primeiro pedido do dia acorda o conteiner (~20 s) e so
-        # depois transcreve. Um timeout curto transformaria "esta ligando"
-        # em "deu erro", e a pessoa desistiria bem antes de funcionar.
         with urllib.request.urlopen(pedido, timeout=180) as resposta:
             return json.loads(resposta.read().decode("utf-8"))
     except Exception as erro:
         return {"ok": False, "erro": "Modal: %s" % str(erro)[:200]}
+
+
+def _voicestudio_online():
+    try:
+        import voicestudio
+        return voicestudio.online()
+    except Exception:
+        return False
 
 
 def status():
@@ -120,6 +107,12 @@ def status():
             "modelo": mod.stem.replace("ggml-", ""),
             "gb": round(mod.stat().st_size / 1e9, 2),
         }
+    if _voicestudio_online():
+        return {
+            "motor": "voicestudio",
+            "disponivel": True,
+            "modelo": "VoiceStudio Local (porta 3900)",
+        }
     url, _ = modal_ligado()
     if url:
         return {
@@ -130,14 +123,23 @@ def status():
     return {
         "motor": "navegador",
         "disponivel": False,
-        "motivo": ("Sem Whisper. Instale o whisper.cpp ou publique o "
-                   "modal_voz.py — enquanto isso, o ditado do Chrome."),
+        "motivo": ("Sem Whisper local. Abra o VoiceStudio (INSTALAR_VOICESTUDIO.bat), "
+                   "instale o whisper.cpp ou publique o modal_voz.py — "
+                   "enquanto isso, usa o ditado do Chrome."),
     }
 
 
 def transcrever(wav_bytes, idioma="pt"):
     exe, mod = executavel(), modelo()
     if not (exe and mod):
+        if _voicestudio_online():
+            try:
+                import voicestudio
+                res_vs = voicestudio.transcrever(wav_bytes, idioma=idioma)
+                if res_vs.get("ok"):
+                    return res_vs
+            except Exception:
+                pass
         url, token = modal_ligado()
         if url:
             return _transcrever_modal(wav_bytes, idioma, url, token)

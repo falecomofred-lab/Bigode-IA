@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 MEMORIA DE FATOS DO BIGODE -- ele lembra o que voce disse    (28/09/2026)
 

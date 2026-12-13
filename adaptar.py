@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """ADAPTAR O BIGODE PARA LINUX   -   celula 5
 
 Reescreve o config.json da copia do Colab. O codigo fica intacto: o que

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """LIGAR O TRELLIS NO MODAL -- e conferir que ele gera um modelo de verdade
 Venure · venure.com.br · 28/09/2026
 

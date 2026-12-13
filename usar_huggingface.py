@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """LIGAR O BIGODE NO HUGGING FACE
 Venure · venure.com.br · 17/09/2026
 

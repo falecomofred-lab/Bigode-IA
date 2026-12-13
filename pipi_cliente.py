@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """O BIGODE PEDINDO IMAGEM A PIPI
 Venure · venure.com.br · 17/09/2026
 
@@ -45,6 +46,8 @@ CABECALHO = "X-Venure-Ponte"
 def _pasta_da_pipi():
     """Onde mora a Pipi. Mesma busca que o venure.css ja usa."""
     for base in (os.environ.get("PIPI_PASTA", "").strip(),
+                 r"D:\IA Imagens",
+                 r"D:\IA Imagens\Pipi IA",
                  str(RAIZ.parent / "Pipi IA"),
                  str(Path.home() / "Downloads" / "Pipi IA")):
         if base and (Path(base) / "pipi_server.py").is_file():
@@ -77,6 +80,38 @@ def disponivel():
     return bool(_pasta_da_pipi() and _segredo())
 
 
+def _pipi_no_ar():
+    porta = os.environ.get("PIPI_PORT", "7300")
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%s/api/eu" % porta, timeout=3):
+            return True
+    except urllib.error.HTTPError:
+        return True                     # respondeu (mesmo que 401): esta no ar
+    except Exception:
+        return False
+
+
+def _abrir_pipi(pasta, espera_s=60):
+    import time
+    try:
+        if os.name == "nt":
+            os.startfile(str(pasta / "pipi.bat"))
+        else:
+            import subprocess
+            import sys
+            subprocess.Popen([sys.executable, str(pasta / "pipi_server.py")], cwd=str(pasta),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+    except Exception:
+        return False
+    limite = time.time() + espera_s
+    while time.time() < limite:
+        time.sleep(2)
+        if _pipi_no_ar():
+            return True
+    return False
+
+
 def desenhar(descricao, formato="", semente=0, timeout=660):
     """Pede a imagem e devolve o texto que vai para a tela do Bigode."""
     descricao = (descricao or "").strip()
@@ -103,6 +138,14 @@ def desenhar(descricao, formato="", semente=0, timeout=660):
     pedido = urllib.request.Request(
         _endereco(), data=corpo, method="POST",
         headers={"Content-Type": "application/json", CABECALHO: segredo})
+
+    # PIPI FECHADA: O BIGODE ABRE                                   (29/09)
+    #   Antes a resposta era "A Pipi nao esta aberta. Abra o pipi.bat" --
+    #   pelo celular, fora de casa, nao ha como abrir. O Bigode roda no
+    #   mesmo PC que a Pipi: se ela nao responde, ele abre o pipi.bat e
+    #   espera ate 60 s ela subir. So abre; nunca fecha nem reinicia.
+    if not _pipi_no_ar():
+        _abrir_pipi(pasta)
 
     try:
         # O timeout e longo de proposito: a primeira imagem do dia acorda a

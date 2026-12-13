@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """O BIGODE FALANDO — o caminho de volta da voz
 Venure · venure.com.br · 20/09/2026
 

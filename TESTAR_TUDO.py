@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 r"""CONFERIR OS DOIS PROJETOS ANTES DE PUBLICAR
 Venure · venure.com.br · 17/09/2026
 

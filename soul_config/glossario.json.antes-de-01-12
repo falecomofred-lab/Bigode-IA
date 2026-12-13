@@ -1,0 +1,144 @@
+{
+ "aviso": "Termos técnicos obrigatórios. O redator usa a tradução indicada; o auditor reprova os padrões proibidos.",
+ "termos": [
+  {
+   "en": "bast fiber",
+   "pt": "fibra liberiana",
+   "nunca": [
+    "bastão",
+    "fibra de bastão"
+   ]
+  },
+  {
+   "en": "hurd / shiv",
+   "pt": "miolo lenhoso (hurd)",
+   "nunca": [
+    "casca dura",
+    "fragmento de estilha"
+   ]
+  },
+  {
+   "en": "hempcrete",
+   "pt": "biocompósito de hurd de cânhamo, cal e água (\"hempcrete\")",
+   "nunca": [
+    "concreto de cânhamo industrial",
+    "adubo",
+    "polpação"
+   ]
+  },
+  {
+   "en": "hemp seed / hemp oil / hemp protein",
+   "pt": "semente (grão), óleo da semente, proteína da semente",
+   "nota": "Uso alimentar e cosmético vem da semente ou de extratos de flores/folhas, nunca da fibra celulósica do caule."
+  },
+  {
+   "en": "carbon negative",
+   "pt": "carbono negativo (sequestra mais CO2 do que emite)",
+   "nunca": [
+    "redução do carbono negativo"
+   ]
+  },
+  {
+   "en": "full-spectrum",
+   "pt": "espectro completo",
+   "nunca": []
+  },
+  {
+   "en": "broad-spectrum",
+   "pt": "amplo espectro",
+   "nunca": []
+  },
+  {
+   "en": "isolate",
+   "pt": "isolado (CBD isolado)",
+   "nunca": []
+  },
+  {
+   "en": "endocannabinoid system",
+   "pt": "sistema endocanabinoide",
+   "nunca": [
+    "sistema endocanabinóide"
+   ]
+  },
+  {
+   "en": "randomized controlled trial (RCT)",
+   "pt": "ensaio clínico randomizado e controlado",
+   "nunca": [
+    "teste aleatório"
+   ]
+  },
+  {
+   "en": "systematic review / meta-analysis",
+   "pt": "revisão sistemática / metanálise",
+   "nunca": []
+  },
+  {
+   "en": "placebo-controlled",
+   "pt": "controlado por placebo",
+   "nunca": []
+  },
+  {
+   "en": "adverse event",
+   "pt": "evento adverso",
+   "nunca": [
+    "evento contrário"
+   ]
+  },
+  {
+   "en": "dose",
+   "pt": "dose",
+   "nota": "Nunca recomendar dose ao leitor; apenas relatar a dose usada no estudo, com a fonte."
+  },
+  {
+   "en": "inflorescence",
+   "pt": "inflorescência",
+   "nunca": []
+  },
+  {
+   "en": "industrial hemp",
+   "pt": "cânhamo industrial (Cannabis sativa L. com THC total ≤ 0,3%)",
+   "nunca": []
+  }
+ ],
+ "padroes_proibidos": [
+  {
+   "regex": "\\bbast[aã]o\\b",
+   "motivo": "Tradução literal de 'bast fiber'. Use 'fibra liberiana'."
+  },
+  {
+   "regex": "redu[çc][ãa]o do carbono negativo",
+   "motivo": "Contradição: carbono negativo já significa sequestrar mais CO2 do que emite."
+  },
+  {
+   "regex": "croissant|cosm[ée]tico de fibra|alimento de fibra de celulose",
+   "motivo": "Aplicação inventada: uso alimentar/cosmético vem da semente ou de extratos, não da fibra do caule."
+  },
+  {
+   "regex": "RDC\\s*(n[ºo°.]*\\s*)?327[^0-9]",
+   "motivo": "RDC nº 327/2019 foi revogada em 04/05/2026; só pode aparecer no passado e junto da RDC nº 1.015/2026.",
+   "exceto_se_contem": [
+    "1.015",
+    "1015",
+    "revogad",
+    "substitu"
+   ]
+  },
+  {
+   "regex": "Resolu[çc][ãa]o (da )?Diretoria Colegiada",
+   "motivo": "Confira: RDC = Resolução da Diretoria Colegiada (correto). Qualquer outra expansão de 'RDC' é erro.",
+   "informativo": true
+  },
+  {
+   "regex": "RDC\\s*=\\s*(?!Resolu[çc][ãa]o da Diretoria Colegiada)",
+   "motivo": "Expansão errada da sigla RDC."
+  },
+  {
+   "regex": "cura (o|a|do|da) |cura definitiva|milagr",
+   "motivo": "Promessa de cura: proibido em conteúdo de saúde."
+  },
+  {
+   "regex": "\\b(tome|consuma|recomendamos a dose|dose ideal|comece com \\d+ ?(mg|gotas))\\b",
+   "motivo": "Indicação de uso ou dose ao leitor: proibido."
+  }
+ ]
+}

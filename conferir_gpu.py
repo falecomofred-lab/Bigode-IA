@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """CONFERIR GPU - tem placa de video nesta sessao?
 
 Celula 2 do Colab. Uma linha la, a logica aqui.

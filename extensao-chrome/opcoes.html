@@ -58,6 +58,10 @@ button.forte{background:var(--ac);color:#04140F;border:none;font-weight:600}
 .destino.ativo .luz{background:var(--ok);box-shadow:0 0 8px var(--ok)}
 code{background:var(--sup2);padding:2px 7px;border-radius:5px;
      font:12.5px ui-monospace,Consolas,monospace;color:var(--ac)}
+.rodape-venure{text-align:center;margin:28px 0 4px;padding-top:14px;
+  border-top:1px solid var(--linha);font-size:11px;color:var(--fraco)}
+.rodape-venure a{color:inherit;text-decoration:none}
+.rodape-venure a:hover{color:var(--ac);text-decoration:underline}
 </style>
 </head>
 <body>
@@ -115,8 +119,9 @@ code{background:var(--sup2);padding:2px 7px;border-radius:5px;
   <hr style="border:none;border-top:1px solid var(--linha);margin:26px 0">
 
   <label>Acesso desta extensão</label>
-  <span class="aj">O login é feito no painel lateral — clique no ícone da Venure
-    ou aperte <code>Ctrl+Shift+C</code>. Aqui você só encerra o acesso.</span>
+  <span class="aj">O primeiro login é feito no painel lateral — clique no ícone da Venure
+    ou aperte <code>Ctrl+Shift+C</code>. Depois, o pareamento com o Bigode local é automático.
+    Aqui você só encerra o acesso.</span>
   <div id="quemEsta" class="aj" style="margin:10px 0"></div>
   <div class="fila"><button id="btSair">Sair desta extensão</button></div>
 
@@ -133,6 +138,7 @@ code{background:var(--sup2);padding:2px 7px;border-radius:5px;
     ele dizer que está pronto. Se estiver aberto e ainda assim não conectar,
     confira se o endereço aqui em cima é o mesmo que ele imprimiu ao subir.
   </div>
+  <footer class="rodape-venure"><p><a href="https://venure.com.br" target="_blank" rel="noopener">Venure.com.br - Tecnologia</a></p></footer>
 </div>
 <script src="opcoes.js"></script>
 </body>

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 # A docstring e "raw" (r""") por causa dos caminhos com barra invertida:
 # sem isso, o Python le "\C" de "D:\Cerebro" como sequencia de escape e
 # avisa a cada execucao. Aviso repetido que nao significa nada ensina a

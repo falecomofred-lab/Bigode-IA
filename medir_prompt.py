@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """MEDIR O PROMPT — Bigode IA
 
 Toda pergunta que voce faz carrega junto um texto fixo de instrucoes: quem o
@@ -371,6 +372,8 @@ def main():
     print("  dele. Antes de cortar, rode o auditar_selo.py e compare.")
     print()
 
+    diagnostico_janela(cerebro, cfg, total, tok_s)
+
     import sys
     if "--real" in sys.argv:
         medir_de_verdade()
@@ -380,6 +383,118 @@ def main():
         print("      python medir_prompt.py --real")
         print()
     return 0
+
+
+# ══════════════════════════════════════════════════════════════════════
+# POR QUE AS HABILIDADES SAO JOGADAS FORA                   (04/10/2026)
+# ══════════════════════════════════════════════════════════════════════
+#
+#   O erros.log registra isto 20+ vezes em dois dias:
+#
+#     prompt grande demais para a janela de 12288:
+#     tirei OS PROJETOS DO FRED, HABILIDADES DISPONIVEIS
+#
+#   A medicao acima conta os blocos de TEXTO. Mas quem come a janela nao
+#   e o texto: e o ESQUEMA das ferramentas nativas, que viaja em JSON em
+#   toda requisicao e nao aparece em nenhuma das linhas de cima.
+#
+#   Esta funcao fecha a conta inteira -- o que entra, o que sobra, e o que
+#   e cortado por falta de espaco. Sem ela, melhorar os manuais e escrever
+#   para um bloco que o modelo nunca ve.
+def diagnostico_janela(cerebro, cfg, tokens_texto, tok_s):
+    print()
+    print("=" * 70)
+    print("  A CONTA DA JANELA — por que as habilidades somem")
+    print("=" * 70)
+
+    janela = int(cfg.get("contexto", 8192))
+    reserva = min(int(cfg.get("max_tokens", 4096)), janela // 3)
+
+    try:
+        esquema = cerebro.ferramentas.esquema_openai()
+        n_ferr = len(esquema)
+        tok_esquema = cerebro._tokens_ferramentas(cfg, esquema)
+    except Exception as erro:
+        n_ferr, tok_esquema = 0, 0
+        print("  [!] nao consegui ler o esquema das ferramentas: %s"
+              % str(erro)[:90])
+
+    # Os dois blocos que o log diz que estao sendo cortados.
+    extras = []
+    try:
+        extras.append(("mapa dos seus projetos", cerebro.mapa_de_projetos()))
+    except Exception:
+        pass
+    try:
+        ctx, _ = cerebro.chroma_memoria.contexto_relevante(
+            "contrato de seguro", "", int(cfg.get("memorias_por_pergunta", 3)))
+        extras.append(("memoria semantica (exemplo)", ctx))
+    except Exception:
+        pass
+
+    tok_extras = 0
+    for nome, texto in extras:
+        n, _ = tokenizar((texto or "").strip())
+        tok_extras += n
+
+    margem = 400
+    sobra = janela - reserva - tok_esquema - margem
+    precisa = tokens_texto + tok_extras
+
+    print()
+    print("  %-38s %8s" % ("", "tokens"))
+    print("  " + "-" * 50)
+    print("  %-38s %8d" % ("janela do modelo", janela))
+    print("  %-38s %8d" % ("- reserva para a resposta", -reserva))
+    print("  %-38s %8d" % ("- esquema de %d ferramentas" % n_ferr, -tok_esquema))
+    print("  %-38s %8d" % ("- margem", -margem))
+    print("  " + "-" * 50)
+    print("  %-38s %8d" % ("SOBRA para instrucoes e memoria", sobra))
+    print()
+    print("  %-38s %8d" % ("texto fixo (identidade, manuais...)", tokens_texto))
+    for nome, texto in extras:
+        n, _ = tokenizar((texto or "").strip())
+        print("  %-38s %8d" % (nome, n))
+    print("  " + "-" * 50)
+    print("  %-38s %8d" % ("PRECISA", precisa))
+    print()
+
+    if precisa <= sobra:
+        print("  [ok] CABE, com %d tokens de folga." % (sobra - precisa))
+        print("       Se o log ainda reclama, e porque a conversa acumulada")
+        print("       soma a isto. Mande uma pergunta nova e rode de novo.")
+    else:
+        falta = precisa - sobra
+        print("  [X]  NAO CABE: faltam %d tokens." % falta)
+        print("       E por isso que o Bigode joga fora OS PROJETOS DO FRED e")
+        print("       HABILIDADES DISPONIVEIS a cada pergunta.")
+        print()
+        print("  OS TRES CAMINHOS, COM O NUMERO DE CADA UM:")
+        print()
+        # 1. janela maior
+        novo = janela + falta + 1000
+        print("    1. ABRIR A JANELA  %d -> %d" % (janela, novo))
+        if tok_s:
+            print("       custo: +%.0fs de leitura por pergunta sem cache"
+                  % (falta / tok_s))
+        print("       e mais memoria RAM. O modelo aguenta: o Qwen2.5 foi")
+        print("       treinado com 32k.")
+        print()
+        # 2. menos ferramentas
+        print("    2. DESLIGAR FERRAMENTAS QUE VOCE NAO USA")
+        if n_ferr:
+            print("       %d ferramentas custam %d tokens -- %d cada, em media."
+                  % (n_ferr, tok_esquema, tok_esquema // max(n_ferr, 1)))
+            print("       Desligar %d delas ja resolveria."
+                  % min(n_ferr, (falta // max(tok_esquema // max(n_ferr, 1), 1)) + 1))
+        print("       E o caminho mais barato: nao custa tempo nem memoria.")
+        print()
+        # 3. resposta menor
+        print("    3. REDUZIR A RESERVA DE RESPOSTA  %d -> %d"
+              % (reserva, max(400, reserva - falta)))
+        print("       Cuidado: respostas longas passam a sair cortadas.")
+    print("=" * 70)
+    print()
 
 
 if __name__ == "__main__":

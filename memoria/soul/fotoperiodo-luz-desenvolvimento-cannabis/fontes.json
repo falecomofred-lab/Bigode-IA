@@ -1,0 +1,36 @@
+[
+  {
+    "fonte": "ANVISA",
+    "titulo": "RDC nº 327/2019 — fabricação, importação, prescrição e dispensação de produtos de Cannabis",
+    "ano": "2019",
+    "periodico": "Diário Oficial da União",
+    "pmid": "",
+    "url": "https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2019/rdc0327_09_12_2019.pdf",
+    "resumo": "Resolução da Diretoria Colegiada que cria a categoria de 'produto de Cannabis' e estabelece os requisitos de fabricação, importação, controle de qualidade, prescrição médica, dispensação, monitoramento e fiscalização desses produtos em território nacional, em caráter transitório e excepcional."
+  },
+  {
+    "fonte": "ANVISA",
+    "titulo": "RDC nº 660/2022 — importação de produto derivado de Cannabis por pessoa física",
+    "ano": "2022",
+    "periodico": "Diário Oficial da União",
+    "pmid": "",
+    "url": "https://www.gov.br/pt-br/servicos/solicitar-autorizacao-para-importacao-excepcional-de-produtos-a-base-de-canabidiol",
+    "resumo": "Resolução que define os critérios e os procedimentos para a importação, por pessoa física e para uso próprio, de produto derivado de Cannabis mediante prescrição de profissional legalmente habilitado, para tratamento de saúde, substituindo a regra anterior sobre autorização excepcional de importação."
+  },
+  {
+    "fonte": "Presidência da República",
+    "titulo": "Lei nº 11.343/2006, art. 2º, parágrafo único — autorização de plantio para fins medicinais ou científicos",
+    "ano": "2006",
+    "periodico": "Legislação Federal",
+    "pmid": "",
+    "url": "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2006/lei/l11343.htm",
+    "resumo": "A Lei de Drogas proíbe o plantio e a cultura de vegetais controlados, mas o parágrafo único do art. 2º ressalva expressamente que a União pode autorizar o plantio, a cultura e a colheita desses vegetais exclusivamente para fins medicinais ou científicos, em local e prazo predeterminados e sob fiscalização. É esta ressalva, vigente há décadas e sem regulamentação específica, que fundamenta boa parte do debate judicial sobre cultivo medicinal no Brasil."
+  },
+  {
+    "fonte": "SciELO/DOI",
+    "titulo": "Uso terapêutico dos canabinoides: evidências científicas e aspectos farmacológicos no Brasil",
+    "resumo": "Estudo clínico e farmacológico sobre a ação dos canabinoides nos receptores do sistema endocanabinoide e vias serotoninérgicas, discutindo evidências clínicas, segurança e farmacocinética.",
+    "ano": "2020",
+    "url": "https://doi.org/10.1590/1516-4446-2019-0631"
+  }
+]

@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """Indexa os domínios configurados no ChromaDB persistente local.
 
 Uso:

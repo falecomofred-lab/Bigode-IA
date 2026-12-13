@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """O BIGODE ENXERGANDO — print, foto e documento fotografado
 Venure · venure.com.br · 20/09/2026
 

@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """IMAGENS - o Bigode desenha
 
 Fala com o ComfyUI pela porta 8188 e devolve o caminho do arquivo pronto.
@@ -71,10 +72,16 @@ COMFY = "http://127.0.0.1:8188"
 # pastas faz o Bigode oferecer um modelo de desenho como se fosse de
 # conversa -- e ele falha na carga, com uma mensagem que nao ajuda ninguem.
 PASTAS_IMAGEM = [
+    r"D:\IA Imagens",
+    r"D:\IA Imagens\IA Imagem",
+    r"D:\IA Imagens\modelos",
+    r"D:\IA Imagens\checkpoints",
+    r"G:\Meu Drive\projetos\Bigode 2\Modelos\IA Imagem",
     str(BASE / "IA Imagem"),
     str(BASE / "modelos" / "imagem"),
     "/content/IA Imagem",
     r"G:\Outros computadores\USB e dispositivos externos\Pen IA\IA Imagem",
+    "/content/drive/MyDrive/projetos/Bigode 2/Modelos/IA Imagem",
     "/content/drive/Othercomputers/USB e dispositivos externos/Pen IA/IA Imagem",
 ]
 
@@ -92,16 +99,28 @@ def pasta_imagem():
 
 
 def modelos_de_imagem():
-    """Os .gguf de desenho que voce tem, com tamanho. Vazio se nao houver."""
+    """Os modelos (.gguf, .safetensors) de desenho que voce tem, com tamanho."""
     pasta = pasta_imagem()
     if not pasta:
         return []
     achados = []
-    for a in sorted(pasta.glob("*.gguf")):
-        achados.append({"nome": a.stem,
-                        "arquivo": a.name,
-                        "caminho": str(a),
-                        "gb": round(a.stat().st_size / 1e9, 1)})
+    arquivos = []
+    for ext in ("*.gguf", "*.safetensors", "*.ckpt"):
+        arquivos.extend(pasta.glob(ext))
+        try:
+            for sub in pasta.iterdir():
+                if sub.is_dir() and not sub.name.startswith("."):
+                    arquivos.extend(sub.glob(ext))
+        except Exception:
+            pass
+    vistos = set()
+    for a in sorted(arquivos, key=lambda x: x.name):
+        if a.name not in vistos:
+            vistos.add(a.name)
+            achados.append({"nome": a.stem,
+                            "arquivo": a.name,
+                            "caminho": str(a),
+                            "gb": round(a.stat().st_size / 1e9, 1)})
     return achados
 
 

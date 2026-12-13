@@ -96,3 +96,15 @@ memoria/projetos/
 memoria/medicoes.jsonl
 PERIGO_APAGA_E_RECRIA_REPOS.ps1
 python/
+
+# Tarefas e agentes (29/09): conteudo dos seus documentos e topico de aviso
+memoria/tarefas_exec/
+memoria/avisos.json
+producao_tarefas/
+
+config.json.*
+_backups_antigos/
+.snapshots/
+Especifica*/
+
+configurar_velocidade.py

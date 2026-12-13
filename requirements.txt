@@ -8,3 +8,9 @@ gradio_client
 
 # Imagens (fotos do celular, clonar site, Blender)
 Pillow
+
+# Tarefas: ler PDF, Word, Excel, PowerPoint, RTF, EPUB (30/09) -- AnyDoc, local, MIT
+firecrawl-anydoc
+# Reserva opcional: markitdown[pdf,docx,xlsx,pptx]
+# Opcional: avisos por Telegram/e-mail/Discord alem do ntfy
+# apprise

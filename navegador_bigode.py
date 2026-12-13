@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 r"""NAVEGADOR PROPRIO DO BIGODE (Playwright) -- sem depender da extensao
 Venure · venure.com.br · 29/09/2026
 
@@ -212,6 +213,12 @@ def _depois(page):
 def _executar(page, acao, a):
     if acao == "ver":
         return page.evaluate(_JS_MAPEAR)
+
+    if acao == "foto":                                          # (02/11)
+        import base64 as _b64
+        jpg = page.screenshot(type="jpeg", quality=60, full_page=False)
+        return "IMAGEM:data:image/jpeg;base64,%s\nENDERECO:%s" % (
+            _b64.b64encode(jpg).decode("ascii"), page.url)
 
     if acao == "texto":
         corpo = page.evaluate("() => (document.body && document.body.innerText) || ''")

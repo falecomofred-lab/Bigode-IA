@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 BLENDER RECURSOS - o que faz o Bigode sair das formas simples      (28/09)
 
@@ -709,7 +710,36 @@ def _gerar_trellis_modal(caminhos, seed=1, textura=1024):
     cfg = _config()
     tm = cfg.get("trellis_modal") or {}
     url = str(tm.get("url") or "").strip()
-    token = str(tm.get("token") or (cfg.get("olho_modal") or {}).get("token") or "").strip()
+    # ── DE ONDE VEM O TOKEN DO TRELLIS ──────────────────────── (04/10/2026)
+    #
+    #   O `modal_trellis.py` usa `modal.Secret.from_name("bigode-token")` e
+    #   compara o token recebido com `os.environ["BIGODE_TOKEN"]`. Ou seja:
+    #   o valor correto é o do segredo `bigode-token`, o MESMO do motor de
+    #   texto.
+    #
+    #   O QUE QUEBROU EM 04/10
+    #     O segredo foi rotacionado. O `usar_modal_motor.py` grava o valor
+    #     novo em `config["modal"]["token"]` sozinho, quando o handshake
+    #     passa -- mas `olho_modal.token` é escrito à mão e ficou com o
+    #     valor antigo ("venure2026motor"). O TRELLIS caía nele e levava
+    #     324 s para devolver "token invalido".
+    #
+    #   A ORDEM IMPORTA, E NÃO É A ÓBVIA
+    #     `modal.token` vem ANTES de `olho_modal.token`, e não depois.
+    #     Posto depois, só entraria se o outro estivesse AUSENTE -- e ele
+    #     não está ausente, está ERRADO. O valor obsoleto continuaria
+    #     ganhando e a rotação seguinte quebraria tudo de novo.
+    #
+    #     Primeiro o override explícito do próprio app (trellis_modal), que
+    #     existe para o caso de o TRELLIS um dia ter segredo próprio.
+    #     Depois o token que o sistema mantém atualizado por conta própria.
+    #     Por último o legado, só para não quebrar instalação antiga.
+    token = str(
+        tm.get("token")
+        or (cfg.get("modal") or {}).get("token")
+        or (cfg.get("olho_modal") or {}).get("token")
+        or ""
+    ).strip()
     if not url or tm.get("ligada") is False:
         return None, "TRELLIS no Modal ainda nao publicado (python -m modal deploy modal_trellis.py)"
     import base64

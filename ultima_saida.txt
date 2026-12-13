@@ -1,0 +1,24 @@
+
+====================================================================
+  CONFERIR O COMFYUI DA MODAL
+====================================================================
+
+  endereco : https://falecomofred-lab--bigode-comfy-comfy-servidor.modal.run
+  senha    : 32 caracteres
+
+  TESTE 1  com senha
+  ----------------------------------------------------------------
+  A primeira chamada acorda a L4 e carrega 13 GB de modelo.
+  Isso leva de 2 a 4 minutos. Nao feche a janela.
+
+  [ok] HTTP 200 em 30 s -- ComfyUI no ar
+
+  TESTE 2  SEM senha  (a trava)
+  ----------------------------------------------------------------
+  [ok] HTTP 401 -- recusou, como devia
+
+====================================================================
+  TUDO CERTO. ComfyUI no ar e trancado.
+  Proximo passo: Blender aberto e, no chat do Bigode,
+  "Prepara a peca para impressao 3D".
+====================================================================

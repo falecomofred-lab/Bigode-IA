@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 r"""ESCOLHER QUAL MOTOR DA MODAL ESTA VALENDO — sem perguntar nada
 Venure · venure.com.br · 18/09/2026
 

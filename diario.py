@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 DIARIO DE BORDO — a memoria do Bigode entre uma sessao e outra
 

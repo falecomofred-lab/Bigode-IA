@@ -73,9 +73,10 @@ def http(url, corpo=None, token="", timeout=60):
         return 0, str(e)[:300]
 
 
-def acordar(minutos=10):
+def acordar(minutos=20):
     """Espera o /health responder 200. Container frio leva 30 s a alguns minutos."""
-    print("  Acordando a placa na Modal (pode levar ate %d min)" % minutos, end="", flush=True)
+    print("  Acordando a placa na Modal. Se a Modal estiver sem placa livre,")
+    print("  ela coloca na fila (ja aconteceu de levar 9 min). Ate %d min" % minutos, end="", flush=True)
     fim = time.time() + minutos * 60
     while time.time() < fim:
         cod, _ = http(SAUDE, timeout=120)
@@ -144,6 +145,46 @@ def comando_modal():
     return None
 
 
+def guardar_pendente(token):
+    """Guarda a senha nova no config.json SEM ligar a Modal ainda.
+    Se o teste falhar, a proxima execucao testa esta senha primeiro."""
+    cfg = ler_json(CONFIG)
+    m = dict(cfg.get("modal") or {})
+    m["token"] = token
+    m.setdefault("ativo", False)
+    cfg["modal"] = m
+    gravar_config(cfg)
+
+
+def desligar_conteiner_antigo(modal):
+    """O conteiner que ja estava acordado continua com a senha VELHA ate
+    dormir (5 min sem uso). Paramos ele para o novo subir com a senha nova."""
+    print("  Desligando o conteiner antigo do motor...")
+    parados = 0
+    try:
+        r = subprocess.run(modal + ["container", "list", "--json"],
+                           capture_output=True, text=True, timeout=120)
+        for c in json.loads(r.stdout or "[]"):
+            texto = json.dumps(c).lower()
+            cid = c.get("Container ID") or c.get("container_id") or c.get("id")
+            if cid and "bigode-motor" in texto:
+                subprocess.run(modal + ["container", "stop", str(cid)],
+                               capture_output=True, text=True, timeout=120)
+                parados += 1
+    except Exception:
+        parados = 0
+    if parados:
+        print("  %d conteiner(es) antigo(s) desligado(s)." % parados)
+        time.sleep(15)
+    else:
+        # Sem conseguir listar: esperar ele dormir sozinho (5 min sem uso).
+        print("  Esperando o conteiner antigo dormir (6 min, sem gastar placa)", end="", flush=True)
+        for _ in range(36):
+            time.sleep(10)
+            print(".", end="", flush=True)
+        print()
+
+
 def criar_senha_nova():
     """Cria senha nova, grava no segredo bigode-token e republica o motor."""
     nova = secrets.token_urlsafe(32)
@@ -156,6 +197,7 @@ def criar_senha_nova():
         if r.returncode != 0:
             print("  [!] A Modal recusou: " + (r.stderr or r.stdout)[-300:].replace(nova, "***"))
             return None
+        guardar_pendente(nova)
         print("  Republicando o motor (1 a 5 min)...")
         amb = dict(os.environ, BIGODE_PERFIL="conversa", PYTHONIOENCODING="utf-8")
         r = subprocess.run(modal + ["deploy", "modal_motor.py"], cwd=str(BASE),
@@ -163,6 +205,7 @@ def criar_senha_nova():
         if r.returncode != 0:
             print("  [!] O deploy falhou: " + (r.stderr or r.stdout)[-400:])
             return None
+        desligar_conteiner_antigo(modal)
         return nova
 
     # Sem o programa modal neste computador: voce cola a senha no site.
@@ -183,6 +226,23 @@ def criar_senha_nova():
     print("  estiver rodando (ele volta sozinho com a senha nova).")
     input("\n  Quando terminar, aperte Enter aqui... ")
     return nova
+
+
+def republicar():
+    """Publica o motor de novo (aplica as placas reserva L4 > A10 > T4)."""
+    modal = comando_modal()
+    if not modal:
+        print("  (programa 'modal' nao instalado: as placas reserva entram")
+        print("   na proxima vez que o motor for publicado)")
+        return False
+    print("  Republicando o motor com placas reserva (1 a 5 min)...")
+    amb = dict(os.environ, BIGODE_PERFIL="conversa", PYTHONIOENCODING="utf-8")
+    r = subprocess.run(modal + ["deploy", "modal_motor.py"], cwd=str(BASE),
+                       env=amb, capture_output=True, text=True, timeout=1800)
+    if r.returncode != 0:
+        print("  [!] O deploy falhou: " + (r.stderr or r.stdout)[-400:])
+        return False
+    return True
 
 
 def salvar(token, hibrido=False):
@@ -249,6 +309,7 @@ def main():
         if testar(s):
             print("funcionou.")
             salvar(s, perguntar_jeito())
+            republicar()
             print("\n  PRONTO. O Bigode agora usa a Modal.")
             print("  Abra pelo bigodeepipi.bat normalmente.\n")
             return 0
@@ -260,7 +321,17 @@ def main():
         print("\n  Nada foi alterado no Bigode.\n")
         return 1
     acordar()
-    if testar(nova):
+    ok = testar(nova)
+    if not ok:
+        print("  O motor ainda respondeu com a senha antiga. Esperando 6 min")
+        print("  para o conteiner antigo dormir", end="", flush=True)
+        for _ in range(36):
+            time.sleep(10)
+            print(".", end="", flush=True)
+        print()
+        acordar()
+        ok = testar(nova)
+    if ok:
         salvar(nova, perguntar_jeito())
         print("\n  PRONTO. Senha nova criada e guardada. O Bigode agora usa a Modal.")
         print("  Abra pelo bigodeepipi.bat normalmente.\n")

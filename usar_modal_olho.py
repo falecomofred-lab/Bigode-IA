@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """LIGAR A VISÃO DO BIGODE — e conferir que ele viu mesmo
 Venure · venure.com.br · 20/09/2026
 

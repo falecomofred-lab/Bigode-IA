@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """Diz em que provedor o Bigode esta configurado. Usado pelo BIGODE.bat.
 Venure · venure.com.br · 17/09/2026
 

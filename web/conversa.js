@@ -1,3 +1,4 @@
+// Venure.com.br - Tecnologia
 /* MODO CONVERSA DO BIGODE — "Ei, Bigode" e ele responde falando
    venure.com.br · 28/09/2026
 

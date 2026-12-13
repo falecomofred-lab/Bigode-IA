@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """LIGAR A VOZ DO BIGODE NA MODAL — e provar que ela ouve
 Venure · venure.com.br · 17/09/2026
 

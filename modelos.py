@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 MODEL PROVIDER - camada de abstracao dos modelos locais
 
@@ -109,7 +110,35 @@ MODELOS_COLAB = "/content/drive/Othercomputers/USB e dispositivos externos/Pen I
 PEN_WINDOWS = MODELOS
 PEN_COLAB = MODELOS_COLAB
 
-PASTAS_PADRAO = [MODELOS, MODELOS_COLAB, "/content/modelos"]
+# C:\Bigode-Modelos entra na frente                        (04/10/2026)
+#   E onde os GGUF de texto desta maquina estao de fato: granite, qwen-coder
+#   nas duas quantizacoes, e o qwen-image sem censura. Nao estava na lista,
+#   entao o `listar()` nunca os via -- e a tela so mostrava o que havia na
+#   pasta `modelos` do projeto.
+PASTAS_PADRAO = [r"C:\Bigode-Modelos",
+                 r"D:\IA Imagens", r"D:\IA Imagens\Modelos", r"C:\Modelos",
+                 str(Path.home() / "Modelos"), str(APP_ROOT / "modelos"),
+                 MODELOS, MODELOS_COLAB, "/content/modelos"]
+
+
+def mmproj_para(arquivo):
+    """Resolve o projetor visual pareado no manifesto do catálogo local."""
+    arquivo = Path(arquivo)
+    manifestos = [arquivo.parent / "modelos_catalogo.json",
+                  APP_ROOT / "modelos" / "modelos_catalogo.json",
+                  APP_ROOT / "modelos_catalogo.json"]
+    for manifesto in manifestos:
+        try:
+            dados = json.loads(manifesto.read_text(encoding="utf-8-sig"))
+            for item in (dados.get("modelos") or {}).values():
+                if str(item.get("filename", "")).lower() == arquivo.name.lower():
+                    nome = item.get("mmproj_filename")
+                    candidato = arquivo.parent / nome if nome else None
+                    if candidato and candidato.is_file():
+                        return candidato
+        except Exception:
+            continue
+    return None
 
 # AS IAs DE IMAGEM FICAM DE FORA DESTA LISTA, DE PROPOSITO
 #
@@ -351,11 +380,30 @@ class LocalModelProvider:
 
     def listar(self):
         atual = self._config().get("modelo_atual", "")
+        # O catálogo documentado inclui modelos multimodais cujo arquivo de
+        # texto pode ter menos de 1 GB (Moondream Q4_K_M: ~0,92 GB). O limite
+        # antigo marcava esse GGUF completo como incompleto. Quando houver um
+        # manifesto local, comparar tamanhos e o par projetor esperado; sem
+        # manifesto, só tratar como incompleto arquivo vazio/quase vazio ou
+        # projetor obrigatório ausente. O hash é validado no downloader, não
+        # recalculado a cada atualização da interface.
+        catalogo = {}
+        try:
+            manifesto = json.loads((APP_ROOT / "modelos" / "modelos_catalogo.json").read_text(encoding="utf-8"))
+            catalogo = {v.get("filename", "").lower(): v
+                        for v in manifesto.get("modelos", {}).values()
+                        if v.get("filename")}
+        except Exception:
+            pass
         vistos, saida = set(), []
         for pasta in self.pastas():
             if not pasta.exists():
                 continue
             for arquivo in sorted(pasta.glob("*.gguf")):
+                # Projetores de imagem são acompanhamentos do modelo, não
+                # modelos de conversa que possam ser ligados isoladamente.
+                if "mmproj" in arquivo.name.lower():
+                    continue
                 # A chave e o NOME DO ARQUIVO, nao o caminho.
                 #
                 # 09/09: depois que a pasta do pendrive entrou na lista, a
@@ -373,6 +421,21 @@ class LocalModelProvider:
                     continue
                 vistos.add(chave)
                 gb = round(arquivo.stat().st_size / 1e9, 1)
+                projetor = mmproj_para(arquivo)
+                precisa_projetor = any(x in arquivo.name.lower()
+                                       for x in ("moondream", "minicpm-v"))
+                esperado = catalogo.get(arquivo.name.lower())
+                tamanho = arquivo.stat().st_size
+                incompleto = tamanho < 1024 * 1024 or (precisa_projetor and not projetor)
+                if esperado:
+                    incompleto = incompleto or tamanho != int(esperado.get("tamanho_bytes", tamanho))
+                    nome_mmproj = esperado.get("mmproj_filename")
+                    if nome_mmproj:
+                        caminho_mmproj = arquivo.parent / nome_mmproj
+                        tamanho_mmproj = int(esperado.get("mmproj_tamanho_bytes", 0) or 0)
+                        incompleto = incompleto or (not caminho_mmproj.is_file())
+                        if caminho_mmproj.is_file() and tamanho_mmproj:
+                            incompleto = incompleto or caminho_mmproj.stat().st_size != tamanho_mmproj
                 saida.append({
                     "id": str(arquivo),
                     "nome": apelido(arquivo.stem, gb),
@@ -382,7 +445,9 @@ class LocalModelProvider:
                     "papel": "principal" if gb >= 15 else "rapido",
                     "especialidade": especialidade(arquivo.stem),
                     "ferramentas_nativas": suporta_ferramentas(arquivo.stem),
-                    "incompleto": gb < 1.0,
+                    "incompleto": incompleto,
+                    "visao": bool(projetor),
+                    "mmproj": str(projetor) if projetor else "",
                     # COMPARA PELO NOME, NAO PELO CAMINHO           (18/09)
                     #
                     #   Era `str(arquivo) == atual`. Hoje, ao pôr a pasta
@@ -586,8 +651,22 @@ class LocalModelProvider:
             # Fallback apenas para processos antigos, sem referência local.
             # O servidor atual sempre cai no bloco acima.
             alvos = ("pkill -f 'llama_cpp.server --model'",)
+        # SEM shell=True AQUI                                   (04/10)
+        #   Diretriz de 04/10: shell=True so na ferramenta de terminal, que
+        #   e interativa e passa pela lista de bloqueio. Em servico de fundo
+        #   como este, vai como lista de argumentos.
+        #   Os comandos sao fixos, entao a conversao e so partir no espaco --
+        #   com uma excecao: o `pkill -f 'llama_cpp.server --model'` tem
+        #   aspas, e por isso o shlex, que respeita o que esta dentro delas.
+        import shlex
         for cmd in alvos:
-            subprocess.run(cmd, shell=True, capture_output=True)
+            try:
+                subprocess.run(shlex.split(cmd, posix=(os.name != "nt")),
+                               shell=False, capture_output=True)
+            except Exception:
+                # taskkill/pkill que nao existe nesta maquina nao e erro:
+                # significa que nao havia o que derrubar.
+                pass
         self._processo = None
         self._carregado = None
         time.sleep(2)
@@ -732,6 +811,12 @@ class LocalModelProvider:
         if not modelo.exists():
             return {"ok": False, "msg": "modelo nao encontrado"}
 
+        projetor = mmproj_para(modelo)
+        precisa_projetor = any(x in modelo.name.lower()
+                               for x in ("moondream", "minicpm-v"))
+        if precisa_projetor and not projetor:
+            return {"ok": False, "msg": "modelo multimodal incompleto: mmproj compatível não encontrado ao lado do GGUF"}
+
         if self._no_colab():
             return self._carregar_no_colab(modelo)
 
@@ -743,6 +828,11 @@ class LocalModelProvider:
 
         cfg = self._config()
         contexto = int(cfg.get("contexto", 4096))
+        eh_moondream = "moondream2" in modelo.name.lower()
+        if eh_moondream:
+            # O modelo original usa CodeGenTokenizer (BPE GPT-2) e contexto 2K.
+            # O GGUF público omite tokenizer.ggml.pre; não usar o default degradado.
+            contexto = min(contexto, 2048)
         threads = int(cfg.get("threads", 8))
 
         # mmap acelera muito em SSD interno (carga preguicosa) e atrapalha em
@@ -770,6 +860,11 @@ class LocalModelProvider:
             opcoes = ['--server'] + opcoes + ['--gpu disable']
         else:
             opcoes += ['-ngl 0']                  # nenhuma camada na placa
+        if eh_moondream:
+            # São opções do runtime llama.cpp; se o executável antigo não as
+            # entender, o log apresenta erro em vez de degradar a geração.
+            opcoes += ['--no-mmproj-offload',
+                       '--override-kv tokenizer.ggml.pre=str:gpt-2']
 
         opcoes += [
             '-c %d' % contexto,
@@ -799,6 +894,8 @@ class LocalModelProvider:
         opcoes.append('--cache-ram %d' % cache_mb)
         if not usar_mmap:
             opcoes.append('--no-mmap')
+        if projetor:
+            opcoes.append('--mmproj "%s"' % str(projetor).replace('"', ''))
 
         # Guarda a saida do motor num .bat temporario: assim as aspas do Windows
         # nao atrapalham e o erro fica registrado em vez de sumir com a janela.
@@ -820,8 +917,18 @@ class LocalModelProvider:
             % (linha.replace("%", "%%"), registro, registro, linha, registro),
             encoding="utf-8")
         if os.name == "nt":
-            subprocess.Popen('start "Motor Bigode" /min "%s"' % script,
-                             shell=True)
+            # O `start` e comando interno do cmd, nao um programa: sem shell
+            # ele nao existe. Mas o que a diretriz de 04/10 proibe e
+            # CONCATENAR entrada no shell -- e aqui nao ha entrada nenhuma:
+            # `script` e um caminho fixo que este mesmo arquivo acabou de
+            # escrever (APP_ROOT / "_motor.bat").
+            #
+            # Ainda assim, `creationflags` faz o mesmo sem o cmd no meio:
+            # a janela nasce separada e minimizada, e o Python chama o .bat
+            # direto. Um processo a menos e uma porta a menos.
+            subprocess.Popen(
+                [str(script)], shell=False,
+                creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
         else:
             # Em Linux (Colab) nao ha `start` nem .bat. Sobe direto e manda
             # a saida para o mesmo motor.log -- assim o espelho na tela e o
@@ -937,9 +1044,12 @@ class LocalModelProvider:
 
     def _memoria(self):
         try:
+            # Lista de argumentos, sem shell (diretriz de 04/10). O filtro
+            # vai como UM argumento -- era o que as aspas faziam na string.
             saida = subprocess.run(
-                'tasklist /fi "imagename eq llamafile*" /fo csv /nh',
-                shell=True, capture_output=True, text=True, timeout=5).stdout
+                ["tasklist", "/fi", "imagename eq llamafile*",
+                 "/fo", "csv", "/nh"],
+                shell=False, capture_output=True, text=True, timeout=5).stdout
             achado = re.search(r'"([\d.]+) K"', saida.replace(" ", " "))
             if achado:
                 kb = float(achado.group(1).replace(".", ""))

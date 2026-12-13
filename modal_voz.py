@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """A VOZ DO BIGODE NA MODAL — Whisper large-v3 numa placa
 Venure · venure.com.br · 17/09/2026
 

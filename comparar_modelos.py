@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """
 COMPARAR MODELOS — etapas 8 e 11 da auditoria.
 

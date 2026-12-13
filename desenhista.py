@@ -1,3 +1,4 @@
+# Venure.com.br - Tecnologia
 """DESENHISTA - instala e liga o ComfyUI no Colab
 
 Roda uma vez por sessao. Depois disso o Bigode desenha sozinho, pela
@@ -95,13 +96,48 @@ def _baixar(url, destino, rotulo, espelhos=()):
             print("   %-22s baixando..." % rotulo, end="", flush=True)
         t0 = time.time()
 
-        # -L segue redirecionamento, -f devolve erro em vez de gravar a
-        # pagina de erro como se fosse o arquivo, -w imprime o codigo.
-        r = subprocess.run(
-            'curl -sL -f %s-w "%%{http_code}" -o "%s" "%s"'
-            % (cabecalho, destino, endereco),
-            shell=True, capture_output=True, text=True)
-        codigo = (r.stdout or "").strip()[-3:]
+        # SAIU O curl COM shell=True, E POR DOIS MOTIVOS         (04/10)
+        #
+        #   1. O TOKEN IA NA LINHA DE COMANDO.
+        #      O `cabecalho` carrega o HF_TOKEN, e ele era interpolado no
+        #      comando. No Windows, `tasklist /v` -- e no Linux, um `ps aux`
+        #      -- mostram a linha de comando INTEIRA de qualquer processo,
+        #      para qualquer programa da maquina. O token ficava exposto
+        #      durante todo o download, que pode levar minutos.
+        #
+        #      Este projeto ja teve um token da Hugging Face vazado por
+        #      repositorio publico. Nao vale repetir por outro caminho.
+        #
+        #   2. `endereco` e `destino` entravam no comando sem aspas seguras.
+        #      Um endereco com aspa ou `&` quebraria a linha e executaria o
+        #      resto -- e os espelhos vem de uma lista que pode crescer.
+        #
+        #   O urllib faz o mesmo e e da biblioteca padrao: nao ha curl, nao
+        #   ha shell, e o cabecalho de autorizacao viaja no lugar certo.
+        #   O diagnostico por codigo HTTP -- que e o ponto deste bloco --
+        #   continua, e agora vem do proprio erro em vez de ser lido da
+        #   saida de texto.
+        import urllib.error
+        import urllib.request
+
+        codigo = ""
+        try:
+            cabecalhos = {"User-Agent": "Bigode/1.0"}
+            if token:
+                cabecalhos["Authorization"] = "Bearer " + token
+            pedido = urllib.request.Request(endereco, headers=cabecalhos)
+            with urllib.request.urlopen(pedido, timeout=120) as resposta:
+                codigo = str(resposta.status)
+                with open(destino, "wb") as arquivo:
+                    while True:
+                        pedaco = resposta.read(1024 * 512)
+                        if not pedaco:
+                            break
+                        arquivo.write(pedaco)
+        except urllib.error.HTTPError as erro:
+            codigo = str(erro.code)
+        except Exception as erro:
+            codigo = type(erro).__name__
 
         if destino.is_file() and destino.stat().st_size > 1_000_000:
             print(" %.1f GB em %.0fs" % (destino.stat().st_size / 1e9,

@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Venure.com.br - Tecnologia
 """Roteamento leve de consultas para coleções configuráveis do ChromaDB."""
 
 from __future__ import annotations
