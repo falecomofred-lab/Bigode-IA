@@ -5716,7 +5716,7 @@ async function soulIniciarPasso1(){
   const urls = $('soulFontes').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 
   soulVoltarFase(2);
-  $('soulFontesContador').innerHTML = '<span style="color:var(--alerta)">⏳ Executando código Python: consultando API do PubMed (NCBI) e Marco Regulatório ANVISA...</span>';
+  $('soulFontesContador').innerHTML = '<span style="color:var(--alerta)">⏳ Procurando estudos no PubMed, na Europe PMC e na OpenAlex…</span>';
   $('soulFontesLista').innerHTML = '<div class="vazio2">Consultando literatura médica…</div>';
   $('soulDlgFase2').style.display = 'none';
 
@@ -5730,7 +5730,13 @@ async function soulIniciarPasso1(){
     if(!res.ok) throw new Error(res.erro || 'Falha ao coletar fontes.');
     SOUL_FONTES_ATUAIS = res.fontes || [];
 
-    $('soulFontesContador').innerHTML = '<span style="color:var(--ok)">✓ Sucesso: ' + SOUL_FONTES_ATUAIS.length + ' fontes científicas e regulatórias verificadas!</span>';
+    // (13/12) A tela diz o que de fato aconteceu: quantos ESTUDOS achou
+    // (a ANVISA nao conta) e qual base estava fora do ar. Antes dizia
+    // "Sucesso" mesmo com 1 fonte, e o erro so aparecia no passo 3.
+    const estudos = Number(res.estudos || 0);
+    const cor = estudos >= 3 ? 'var(--ok)' : 'var(--alerta)';
+    $('soulFontesContador').innerHTML = '<span style="color:' + cor + '">' + (estudos >= 3 ? '✓ ' : '⚠ ') +
+      esc(res.mensagem || (SOUL_FONTES_ATUAIS.length + ' fontes encontradas.')) + '</span>';
 
     $('soulFontesLista').innerHTML = SOUL_FONTES_ATUAIS.map((f, i) => {
       // AS ORIGENS NOVAS DOS 4 PILARES                      (04/10/2026)
@@ -5757,6 +5763,12 @@ async function soulIniciarPasso1(){
     }).join('');
 
     $('soulDlgFase2').style.display = 'block';
+    // Com menos de 3 estudos o Bigode nao escreve: o botao de aprovar some
+    // e fica so "Mudar tema", para o Fred nao esperar uma redacao que vai falhar.
+    $('soulBtAprovarFontes').style.display = estudos >= 3 ? '' : 'none';
+    $('soulTxtDlgFase2').textContent = estudos >= 3
+      ? 'Separei estes estudos. Quer que eu escreva o artigo com eles?'
+      : 'Com tão poucos estudos eu prefiro não escrever, para não inventar. Vamos ajustar o tema ou você cola os links dos estudos?';
   } catch(e) {
     $('soulFontesContador').innerHTML = '<span style="color:var(--erro)">[ERRO] ' + esc(e.message) + '</span>';
   }
@@ -5772,7 +5784,7 @@ async function soulAvancarParaRedacao(){
     const res = await (await fetch('/api/soul/redigir', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({tema: SOUL_TEMA_ATUAL, urls: urls})
+      body: JSON.stringify({tema: SOUL_TEMA_ATUAL, urls: urls, fontes: SOUL_FONTES_ATUAIS})
     })).json();
 
     if(!res.ok) throw new Error(res.erro || 'Falha ao redigir artigo.');

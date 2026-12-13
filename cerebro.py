@@ -5010,8 +5010,11 @@ class Handler(BaseHTTPRequestHandler):
                 import soul_wordpress
                 tema = str(dados.get("tema") or "").strip()
                 urls = list(dados.get("urls") or [])
-                fontes = soul_wordpress.coletar_fontes(tema, urls)
-                return self._enviar(200, *self._json({"ok": True, "fontes": fontes, "total": len(fontes)}))
+                fontes, relatorio = soul_wordpress.coletar_fontes_com_relatorio(tema, urls)
+                return self._enviar(200, *self._json({"ok": True, "fontes": fontes, "total": len(fontes),
+                                                      "estudos": relatorio.get("estudos", 0),
+                                                      "mensagem": relatorio.get("mensagem", ""),
+                                                      "relatorio": relatorio}))
             except Exception as erro:
                 return self._enviar(400, *self._json({"ok": False, "erro": str(erro)[:350]}))
 
@@ -5037,7 +5040,9 @@ class Handler(BaseHTTPRequestHandler):
                         mensagens, lambda _texto: None, com_ferramentas=False,
                         temperatura=0.35, max_tokens=4096)[0]
 
-                artigo = soul_wordpress.gerar_artigo(tema, _llm_soul, urls_fontes=urls)
+                # (13/12) as fontes que o Fred aprovou no passo 2 vem junto
+                artigo = soul_wordpress.gerar_artigo(tema, _llm_soul, urls_fontes=urls,
+                                                     fontes_aprovadas=dados.get("fontes") or None)
                 return self._enviar(200, *self._json({"ok": True, "artigo": artigo}))
             except Exception as erro:
                 return self._enviar(400, *self._json({"ok": False, "erro": str(erro)[:350]}))

@@ -238,8 +238,24 @@ def _http_json(url: str, timeout: int = HTTP_TIMEOUT,
     req = urllib.request.Request(url, headers={"User-Agent": "BigodeIA-Soul/1.0 (educational research)",
                                                "Accept": "application/json,text/html;q=0.8"})
     opener = urllib.request.build_opener(_ScopedRedirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
-    with opener.open(req, timeout=timeout) as r:
-        return r.read(2_000_000), r.headers.get("Content-Type", "")
+    # NOVA TENTATIVA EM FALHA PASSAGEIRA                       (13/12/2026)
+    #   O PubMed recusa rajadas (erro 429) e as bases publicas oscilam
+    #   (500/502/503, tempo esgotado). Antes, um tropeco desses virava
+    #   "nenhuma fonte" sem aviso. Agora: ate 3 tentativas, com pausa
+    #   crescente. Erro definitivo (404, endereco bloqueado) sai na hora.
+    ultimo: Exception | None = None
+    for tentativa in range(3):
+        try:
+            with opener.open(req, timeout=timeout) as r:
+                return r.read(2_000_000), r.headers.get("Content-Type", "")
+        except urllib.error.HTTPError as exc:
+            ultimo = exc
+            if exc.code not in (429, 500, 502, 503, 504):
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            ultimo = exc
+        time.sleep(1.2 * (tentativa + 1))
+    raise ultimo if ultimo else RuntimeError("Falha de rede sem detalhe.")
 
 
 def _anvisa_host(url: str) -> bool:
@@ -253,13 +269,19 @@ def buscar_pubmed(consulta: str, limite: int = 12) -> list[dict[str, Any]]:
     if not consulta:
         raise ValueError("Informe o tema de pesquisa.")
     limite = max(1, min(20, int(limite)))
-    term = urllib.parse.quote(consulta + " AND (" + str(_dt.date.today().year - 12) + ":3000[dp])")
+    # (13/12) sort=relevance: antes era sort=date, que devolvia os 12
+    # artigos MAIS NOVOS com as palavras, nao os que mais falam do tema.
+    # Resultado: editoriais e cartas recentes, quase sempre sem resumo.
+    if not consulta.isdigit():
+        consulta = "(" + consulta + ") AND (" + str(_dt.date.today().year - 15) + ":3000[dp]) AND hasabstract"
+    term = urllib.parse.quote(consulta)
     url = ("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json"
-           "&sort=date&retmax=%d&term=%s" % (limite, term))
+           "&sort=relevance&retmax=%d&term=%s&tool=BigodeIA-Soul" % (limite, term))
     raw, _ = _http_json(url, allowed_roots=["ncbi.nlm.nih.gov"])
     ids = (json.loads(raw.decode("utf-8", "replace")).get("esearchresult") or {}).get("idlist", [])
     if not ids:
         return []
+    time.sleep(0.4)   # o NCBI aceita 3 pedidos por segundo sem chave
     fetch = ("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&retmode=xml&id=" +
              ",".join(urllib.parse.quote(str(x), safe="") for x in ids))
     xml, _ = _http_json(fetch, allowed_roots=["ncbi.nlm.nih.gov"])
@@ -399,11 +421,8 @@ def buscar_openalex(consulta: str, limite: int = 8) -> list[dict[str, Any]]:
     url = ("https://api.openalex.org/works?search=%s&per_page=%d"
            "&mailto=contato@venure.com.br"
            % (urllib.parse.quote(consulta), limite))
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "BigodeIA-Soul/1.0 (educational research)",
-        "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as r:
-        dados = json.loads(r.read().decode("utf-8", "replace"))
+    raw, _ = _http_json(url, allowed_roots=["openalex.org"])
+    dados = json.loads(raw.decode("utf-8", "replace"))
 
     saida: list[dict[str, Any]] = []
     for w in (dados.get("results") or []):
@@ -452,6 +471,289 @@ def buscar_openalex(consulta: str, limite: int = 8) -> list[dict[str, Any]]:
             "url": alvo,
             "resumo": resumo[:MAX_ABSTRACT],
         })
+    return saida
+
+
+def buscar_europepmc(consulta: str, limite: int = 10) -> list[dict[str, Any]]:
+    """Busca na Europe PMC (EMBL-EBI). Terceira base, publica e sem chave.
+
+    POR QUE ESTA BASE ENTROU                                 (13/12/2026)
+        O PubMed sozinho falhava calado: um erro 429 ou uma consulta mal
+        traduzida e o artigo parava em "Achei so 1 estudo". A Europe PMC
+        indexa o PubMed inteiro e mais preprints, PMC e parte da SciELO, e
+        ja devolve o resumo junto -- uma chamada so, sem o vai-e-volta do
+        esearch/efetch. Se o NCBI tropeca, o tema nao fica sem fonte.
+    """
+    consulta = str(consulta or "").strip()
+    if not consulta:
+        return []
+    limite = max(1, min(int(limite or 10), 25))
+    q = "(" + consulta + ") AND HAS_ABSTRACT:y AND PUB_YEAR:[%d TO 3000]" % (_dt.date.today().year - 15)
+    url = ("https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core"
+           "&pageSize=%d&query=%s" % (limite, urllib.parse.quote(q)))
+    raw, _ = _http_json(url, allowed_roots=["ebi.ac.uk"])
+    dados = json.loads(raw.decode("utf-8", "replace"))
+    saida: list[dict[str, Any]] = []
+    for w in ((dados.get("resultList") or {}).get("result") or []):
+        if not isinstance(w, dict):
+            continue
+        titulo = _html_text(str(w.get("title") or ""), 600).rstrip(".")
+        resumo = _html_text(str(w.get("abstractText") or ""), MAX_ABSTRACT)
+        if not titulo or len(resumo) < 120:
+            continue
+        pmid = str(w.get("pmid") or "").strip()
+        doi = str(w.get("doi") or "").strip()
+        if pmid.isdigit():
+            alvo = "https://pubmed.ncbi.nlm.nih.gov/%s/" % pmid
+        elif doi:
+            alvo = "https://doi.org/" + urllib.parse.quote(doi, safe="/")
+        else:
+            src, ident = str(w.get("source") or ""), str(w.get("id") or "")
+            if not (src.isalnum() and ident.replace("-", "").isalnum()):
+                continue
+            alvo = "https://europepmc.org/article/%s/%s" % (src, ident)
+        periodico = str((((w.get("journalInfo") or {}).get("journal") or {}).get("title")) or "")
+        saida.append({
+            "fonte": "PubMed" if pmid.isdigit() else "Europe PMC",
+            "titulo": titulo[:600], "ano": str(w.get("pubYear") or "s.d.")[:4],
+            "periodico": periodico[:250], "pmid": pmid if pmid.isdigit() else "",
+            "doi": doi[:200], "url": alvo, "resumo": resumo,
+        })
+    return saida
+
+
+# ── TRADUTOR DE BUSCA ─────────────────────────────────────── (13/12/2026)
+#
+#   O CORACAO DO PROBLEMA DAS FONTES
+#       O tema chegava ao PubMed do jeito que o Fred escreveu, em portugues:
+#       "Relatos de Pacientes com Fibromialgia". O PubMed e em ingles, nao
+#       acha "relatos" nem "pacientes", e -- pior -- o tema nem fala de
+#       cannabis. A busca trazia fibromialgia em geral, o filtro de cannabis
+#       descartava tudo e sobrava so a ANVISA. Dai o "Achei so 1 estudo".
+#
+#   AGORA
+#       1. As palavras do tema viram termos em ingles (lista conferida
+#          abaixo; palavra sem traducao nao entra na busca do PubMed).
+#       2. Toda consulta leva a ANCORA de cannabis. Sempre.
+#       3. Busca em cascata: estrita (todos os termos) -> ampla (qualquer
+#          termo) -> outra base, ate juntar estudos suficientes.
+ANCORA_CANNABIS = ('(cannabis OR cannabinoid* OR cannabidiol OR tetrahydrocannabinol '
+                   'OR "medical marijuana" OR endocannabinoid*)')
+
+_BUSCA_FRASES = {
+    "dor cronica": "chronic pain", "dor neuropatica": "neuropathic pain",
+    "dor oncologica": "cancer pain", "esclerose multipla": "multiple sclerosis",
+    "esclerose lateral": "amyotrophic lateral sclerosis",
+    "transtorno do espectro autista": "autism", "espectro autista": "autism",
+    "cuidados paliativos": "palliative care", "sistema endocanabinoide": "endocannabinoid system",
+    "estresse pos-traumatico": "PTSD", "estresse pos traumatico": "PTSD",
+    "doenca de parkinson": "Parkinson", "doenca de alzheimer": "Alzheimer",
+    "doenca de crohn": "Crohn", "doencas inflamatorias intestinais": "inflammatory bowel disease",
+    "sindrome de dravet": "Dravet", "sindrome de lennox": "Lennox-Gastaut",
+    "povos tradicionais": "indigenous", "povos indigenas": "indigenous",
+    "politica de drogas": "drug policy", "guerra as drogas": "war on drugs",
+    "saude mental": "mental health", "qualidade de vida": "quality of life",
+    "efeitos adversos": "adverse effects", "efeito adverso": "adverse effects",
+    "efeito entourage": "entourage effect", "efeito comitiva": "entourage effect",
+    "ensaio clinico": "clinical trial", "ensaios clinicos": "clinical trial",
+    "revisao sistematica": "systematic review", "uso medicinal": "medical use",
+    "sindrome de tourette": "Tourette", "bexiga hiperativa": "overactive bladder",
+    "artrite reumatoide": "rheumatoid arthritis", "lupus": "lupus",
+    "transtorno bipolar": "bipolar", "uso adulto": "recreational use",
+    "medicina veterinaria": "veterinary", "uso veterinario": "veterinary",
+}
+
+_BUSCA_PALAVRAS = {
+    "fibromialgia": "fibromyalgia", "ansiedade": "anxiety", "depressao": "depression",
+    "insonia": "insomnia", "sono": "sleep", "epilepsia": "epilepsy",
+    "convulsoes": "seizures", "convulsao": "seizure", "autismo": "autism",
+    "parkinson": "Parkinson", "alzheimer": "Alzheimer", "demencia": "dementia",
+    "enxaqueca": "migraine", "cefaleia": "headache", "artrite": "arthritis",
+    "artrose": "osteoarthritis", "espasticidade": "spasticity", "esclerose": "sclerosis",
+    "cancer": "cancer", "oncologia": "oncology", "tumor": "tumor", "tumores": "tumor",
+    "quimioterapia": "chemotherapy", "nausea": "nausea", "nauseas": "nausea",
+    "vomito": "vomiting", "vomitos": "vomiting", "apetite": "appetite",
+    "caquexia": "cachexia", "inflamacao": "inflammation", "inflamatoria": "inflammation",
+    "dor": "pain", "dores": "pain", "glaucoma": "glaucoma", "psoriase": "psoriasis",
+    "dermatite": "dermatitis", "pele": "skin", "acne": "acne", "endometriose": "endometriosis",
+    "menopausa": "menopause", "tpm": "premenstrual", "gestacao": "pregnancy",
+    "gravidez": "pregnancy", "gestantes": "pregnancy", "amamentacao": "breastfeeding",
+    "criancas": "children", "pediatria": "pediatric", "pediatrico": "pediatric",
+    "adolescentes": "adolescents", "idosos": "older adults", "envelhecimento": "aging",
+    "mulheres": "women", "atletas": "athletes", "esporte": "sport", "exercicio": "exercise",
+    "dependencia": "dependence", "abstinencia": "withdrawal", "alcoolismo": "alcohol use disorder",
+    "opioides": "opioid", "opioide": "opioid", "tabagismo": "tobacco", "crack": "crack cocaine",
+    "psicose": "psychosis", "esquizofrenia": "schizophrenia", "tdah": "ADHD", "tea": "autism",
+    "tept": "PTSD", "toc": "obsessive-compulsive", "tourette": "Tourette",
+    "neuroprotecao": "neuroprotection", "neuroprotetor": "neuroprotective",
+    "homeostase": "homeostasis", "endocanabinoide": "endocannabinoid",
+    "endocanabinoides": "endocannabinoid", "receptores": "receptor", "receptor": "receptor",
+    "anandamida": "anandamide", "terpenos": "terpenes", "terpeno": "terpene",
+    "flavonoides": "flavonoids", "canabinoides": "cannabinoid", "fitocanabinoides": "phytocannabinoid",
+    "cbg": "CBG", "cbn": "CBN", "thcv": "THCV", "cbda": "CBDA", "thca": "THCA",
+    "farmacologia": "pharmacology", "farmacocinetica": "pharmacokinetics",
+    "interacoes": "drug interactions", "interacao": "drug interaction",
+    "seguranca": "safety", "toxicidade": "toxicity", "eficacia": "efficacy",
+    "dosagem": "dosing", "microdosagem": "microdosing", "titulacao": "titration",
+    "oleo": "oil", "extrato": "extract", "espectro": "spectrum", "isolado": "isolate",
+    "vaporizacao": "vaporization", "fumar": "smoking", "comestiveis": "edibles",
+    "topico": "topical", "topicos": "topical", "sublingual": "sublingual",
+    "cultivo": "cultivation", "plantio": "cultivation", "plantas": "plant", "planta": "plant",
+    "canhamo": "hemp", "genetica": "genetics", "quimiotipo": "chemotype", "quimiotipos": "chemotype",
+    "solo": "soil", "flores": "flower", "tricomas": "trichomes", "colheita": "harvest",
+    "secagem": "drying", "estufa": "greenhouse", "indoor": "indoor", "organico": "organic",
+    "historia": "history", "historico": "history", "brasil": "Brazil", "brasileiro": "Brazil",
+    "brasileira": "Brazil", "africa": "Africa", "escravidao": "slavery",
+    "indigenas": "indigenous", "religiao": "religion", "ritual": "ritual", "rituais": "ritual",
+    "estigma": "stigma", "proibicao": "prohibition", "proibicionismo": "prohibition",
+    "legalizacao": "legalization", "regulamentacao": "regulation", "regulacao": "regulation",
+    "legislacao": "legislation", "lei": "law", "politica": "policy", "politicas": "policy",
+    "economia": "economics", "mercado": "market", "industria": "industry",
+    "pesquisa": "research", "medicos": "physicians", "medico": "physician",
+    "prescricao": "prescription", "farmacia": "pharmacy", "acesso": "access",
+    "associacoes": "patient associations", "pacientes": "patients", "relatos": "patient experience",
+    "experiencia": "experience", "percepcao": "perception", "conhecimento": "knowledge",
+    "animais": "veterinary", "caes": "dogs", "gatos": "cats", "pets": "veterinary",
+    "veterinaria": "veterinary", "memoria": "memory", "cognicao": "cognition",
+    "cerebro": "brain", "intestino": "gut", "microbiota": "microbiome", "imunidade": "immune",
+    "obesidade": "obesity", "diabetes": "diabetes", "metabolismo": "metabolism",
+    "coracao": "cardiovascular", "cardiovascular": "cardiovascular", "hipertensao": "hypertension",
+    "covid": "COVID-19", "hiv": "HIV", "estresse": "stress", "burnout": "burnout",
+    "luto": "grief", "trauma": "trauma", "agitacao": "agitation", "bruxismo": "bruxism",
+    "autoimune": "autoimmune", "neuropatia": "neuropathy", "migranea": "migraine",
+    "zumbido": "tinnitus", "asma": "asthma", "colite": "colitis",
+    "farmacologicas": "pharmacology", "farmacologicos": "pharmacology",
+    "farmacologica": "pharmacology", "farmacologico": "pharmacology",
+    "molecular": "molecular", "moleculares": "molecular", "neurologicas": "neurological",
+    "neurologicos": "neurological", "neurologia": "neurology", "psiquiatria": "psychiatry",
+    "psiquiatricos": "psychiatric", "psiquiatricas": "psychiatric", "cronica": "chronic",
+    "cronico": "chronic", "cronicas": "chronic", "cronicos": "chronic",
+}
+
+_TERMOS_IGNORAR = set("""cannabis canabis maconha marijuana cbd thc canabidiol cannabidiol
+tetrahidrocanabinol medicinal medicinais terapeutico terapeutica terapia terapias tratamento
+tratamentos uso usos papel efeitos efeito beneficios beneficio evidencias evidencia estudos
+estudo bases base como sobre entre para pelo pela novo nova novos novas atual atuais""".split())
+
+
+def _sem_acento(txt: str) -> str:
+    t = unicodedata.normalize("NFKD", str(txt or "").lower())
+    return "".join(c for c in t if not unicodedata.combining(c))
+
+
+def _termos_de_busca(tema: str) -> tuple[list[str], list[str]]:
+    """Tema em portugues -> (termos em ingles, palavras que ficaram sem traducao)."""
+    t = " " + re.sub(r"[^a-z0-9\- ]+", " ", _sem_acento(tema)) + " "
+    termos: list[str] = []
+    for frase in sorted(_BUSCA_FRASES, key=len, reverse=True):
+        if " " + frase + " " in t:
+            termos.append(_BUSCA_FRASES[frase])
+            t = t.replace(" " + frase + " ", " ")
+    ingles = {v.lower() for v in _BUSCA_PALAVRAS.values()} | {v.lower() for v in _BUSCA_FRASES.values()}
+    sobras: list[str] = []
+    for w in t.split():
+        if w in _BUSCA_PALAVRAS:
+            termos.append(_BUSCA_PALAVRAS[w])
+        elif w in _TERMOS_IGNORAR or w in _VAZIAS:
+            continue
+        elif w in ingles or w in ("anxiety", "pain", "sleep", "epilepsy", "autism", "depression"):
+            termos.append(w)                    # o Fred ja escreveu em ingles
+        elif len(w) >= 4 and not w.isdigit():
+            sobras.append(w)
+    # Tema escrito em ingles (sem "de", "da", "com"...): as palavras que
+    # sobraram ja sao termos de busca validos.
+    if sobras and not re.search(r" (de|da|do|das|dos|e|com|para|na|no|em|nas|nos) ", t):
+        termos.extend(sobras); sobras = []
+    vistos, unicos = set(), []
+    for x in termos:
+        if x.lower() not in vistos:
+            vistos.add(x.lower()); unicos.append(x)
+    # o que define o assunto (a doenca, o tema) vem antes do que so qualifica
+    unicos.sort(key=lambda x: x.lower() in _TERMOS_MODIFICADORES)
+    return unicos[:5], sobras[:8]
+
+
+# Termos que so qualificam o tema (quem, onde, que tipo de estudo). Na busca
+# ampla eles saem: "pacientes" casa com quase todo estudo de cannabis e
+# trazia artigo que nao fala do assunto.
+_TERMOS_MODIFICADORES = {x.lower() for x in """patients|patient experience|research|physicians|physician
+|prescription|access|knowledge|perception|experience|women|children|older adults|adolescents
+|athletes|Brazil|history|oil|extract|spectrum|isolate|safety|efficacy|dosing|quality of life
+|pharmacology|pharmacokinetics|medical use|systematic review|clinical trial|adverse effects
+|receptor|policy|law|regulation|legislation|market|industry|economics|plant|pediatric
+|patient associations|aging|topical|sublingual|smoking|edibles|molecular|chronic""".replace("\n", "").split("|")}
+
+
+def _termo_busca(t: str) -> str:
+    return '"%s"' % t if " " in t else t
+
+
+def _consultas_de_busca(tema: str) -> dict[str, Any]:
+    termos, sobras = _termos_de_busca(tema)
+    if termos:
+        estrita = ANCORA_CANNABIS + " AND " + " AND ".join(_termo_busca(t) for t in termos[:3])
+        nucleo = [t for t in termos if t.lower() not in _TERMOS_MODIFICADORES] or termos
+        ampla = ANCORA_CANNABIS + " AND (" + " OR ".join(_termo_busca(t) for t in nucleo) + ")"
+        aberta = "cannabis " + " ".join(termos)
+    else:
+        estrita = ampla = ""
+        aberta = ""
+    return {"termos": termos, "sem_traducao": sobras, "estrita": estrita,
+            "ampla": ampla if ampla != estrita else "", "aberta": aberta}
+
+
+def _chave_estudo(f: dict[str, Any]) -> str:
+    if f.get("pmid"):
+        return "pmid:" + str(f["pmid"])
+    doi = str(f.get("doi") or "")
+    if not doi and "doi.org/" in str(f.get("url") or ""):
+        doi = str(f["url"]).split("doi.org/", 1)[1]
+    if doi:
+        return "doi:" + doi.lower().strip("/")
+    return "tit:" + re.sub(r"[^a-z0-9]", "", _sem_acento(f.get("titulo") or ""))[:80]
+
+
+def _pontos_relevancia(f: dict[str, Any], termos: list[str]) -> int:
+    tit = _sem_acento(f.get("titulo") or "")
+    res = _sem_acento(f.get("resumo") or "")
+    pts = 0
+    for t in termos:
+        raiz = _sem_acento(t)[:6]
+        peso = 1 if t.lower() in _TERMOS_MODIFICADORES else 3
+        pts += peso * (2 if raiz in tit else (1 if raiz in res else 0))
+    return pts
+
+
+def _erro_curto(exc: Exception) -> str:
+    if isinstance(exc, urllib.error.HTTPError):
+        return "a base respondeu erro %d" % exc.code
+    if isinstance(exc, (TimeoutError,)) or "timed out" in str(exc):
+        return "a base demorou demais"
+    if isinstance(exc, urllib.error.URLError):
+        return "sem conexao com a base"
+    return str(exc)[:120]
+
+
+def limpar_fontes_aprovadas(lista: Any) -> list[dict[str, Any]]:
+    """Fontes que voltam da tela (passo 2) para a redacao (passo 3)."""
+    saida = []
+    for f in (lista or [])[:20]:
+        if not isinstance(f, dict):
+            continue
+        url = str(f.get("url") or "")
+        p = urllib.parse.urlsplit(url)
+        if p.scheme not in ("https", "http") or not p.hostname or p.username or p.password:
+            continue
+        if len(str(f.get("resumo") or "")) < 40 or not str(f.get("titulo") or "").strip():
+            continue
+        limpa = {}
+        for k, teto in (("fonte", 80), ("titulo", 600), ("ano", 10), ("periodico", 250),
+                        ("pmid", 12), ("doi", 200), ("url", 600), ("resumo", MAX_ABSTRACT)):
+            if k in f:
+                limpa[k] = str(f.get(k) or "")[:teto]
+        if f.get("manual"):
+            limpa["manual"] = True
+        saida.append(limpa)
     return saida
 
 
@@ -638,59 +940,72 @@ def _fonte_relevante(f: dict[str, Any]) -> bool:
     return bool(_TERMOS_CANNABIS.search(texto))
 
 
-def coletar_fontes(consulta: str, urls: list[str] | None = None) -> list[dict[str, Any]]:
-    fontes = []
+def coletar_fontes_com_relatorio(consulta: str, urls: list[str] | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Coleta as fontes e devolve tambem o RELATORIO da busca.
 
-    # ── ROTEAMENTO POR EIXO ──────────────────────────────────── (04/10/2026)
-    #
-    #   Antes, todo tema ia para o PubMed. Com os quatro pilares editoriais
-    #   isso quebra de um jeito silencioso: "história da proibição da
-    #   cannabis no Brasil" devolve farmacologia de receptor, o modelo
-    #   recebe fontes que não falam do assunto, e o artigo sai citando
-    #   estudo clínico para sustentar afirmação histórica.
-    #
-    #   O eixo decide a ORDEM, não exclui ninguém: o PubMed continua
-    #   entrando como reforço em cultivo e cultura, porque farmacologia de
-    #   terpeno e uso tradicional aparecem lá também.
+    O relatorio diz, base por base, o que foi pesquisado, quanto voltou e
+    qual erro aconteceu. Antes os erros eram engolidos (except: pass) e a
+    tela so mostrava "Achei 1 estudo", sem dizer se o PubMed estava fora
+    do ar ou se o tema nao tinha traducao.                    (13/12/2026)
+    """
     eixo = _eixo_do_tema(consulta)
+    c = _consultas_de_busca(consulta)
+    rel: dict[str, Any] = {"eixo": eixo, "termos": c["termos"],
+                           "sem_traducao": c["sem_traducao"], "passos": []}
+    achadas: list[dict[str, Any]] = []
 
-    if eixo == "juridico":
-        # Direito vem da base conferida, não de busca. E vem primeiro.
-        fontes.extend(FONTES_JURIDICAS)
-        for tentativa in (buscar_openalex, buscar_pubmed):
-            try:
-                fontes.extend(tentativa(consulta, 6))
-            except Exception:
-                pass
-    elif eixo in ("cultivo", "cultural"):
+    def _estudos() -> list[dict[str, Any]]:
+        vistos, out = set(), []
+        for f in achadas:
+            k = _chave_estudo(f)
+            if k not in vistos and f.get("resumo") and _fonte_relevante(f):
+                vistos.add(k); out.append(f)
+        return out
+
+    def tentar(base: str, func: Callable, q: str, limite: int) -> None:
+        if not q or len(_estudos()) >= 8:
+            return
         try:
-            fontes.extend(buscar_openalex(consulta, 10))
-        except Exception:
-            pass
-        try:
-            fontes.extend(buscar_pubmed(consulta, 6))
-        except Exception:
-            pass
-        # Tema de cultivo encosta em regulação com frequência: no Brasil,
-        # plantar depende de autorização. A base jurídica entra como apoio.
-        if eixo == "cultivo":
-            fontes.extend(FONTES_JURIDICAS[:3])
+            r = func(q, limite)
+            achadas.extend(r)
+            rel["passos"].append({"base": base, "consulta": q[:220], "achou": len(r)})
+        except Exception as exc:
+            rel["passos"].append({"base": base, "consulta": q[:220], "achou": 0,
+                                  "erro": _erro_curto(exc)})
+
+    # A ordem muda com o eixo (clinico comeca pelo PubMed; historia, cultura
+    # e direito comecam pela OpenAlex). Ninguem fica de fora.
+    if eixo == "clinico":
+        plano = [("PubMed", buscar_pubmed, c["estrita"], 12),
+                 ("Europe PMC", buscar_europepmc, c["estrita"], 12),
+                 ("PubMed", buscar_pubmed, c["ampla"], 12),
+                 ("Europe PMC", buscar_europepmc, c["ampla"], 12),
+                 ("OpenAlex", buscar_openalex, c["aberta"], 8)]
     else:
-        try:
-            fontes = buscar_pubmed(consulta, 12)
-        except Exception:
-            try:
-                fontes = buscar_pubmed("cannabis medicinal pharmacology", 8)
-            except Exception:
-                pass
-        # Rede de segurança: se o PubMed não devolveu nada utilizável, a
-        # OpenAlex tenta. Antes, o artigo seguia com duas fontes de
-        # preenchimento e um prompt sem base nenhuma.
-        if len(fontes) < 3:
-            try:
-                fontes.extend(buscar_openalex(consulta, 8))
-            except Exception:
-                pass
+        plano = [("OpenAlex", buscar_openalex, c["aberta"], 10),
+                 ("Europe PMC", buscar_europepmc, c["estrita"], 10),
+                 ("PubMed", buscar_pubmed, c["estrita"], 8),
+                 ("Europe PMC", buscar_europepmc, c["ampla"], 10),
+                 ("PubMed", buscar_pubmed, c["ampla"], 8)]
+    for base, func, q, lim in plano:
+        tentar(base, func, q, lim)
+    # Ultimo recurso: o tema como o Fred escreveu (acha artigos em portugues,
+    # SciELO e revistas brasileiras na OpenAlex e na Europe PMC).
+    if len(_estudos()) < 5:
+        tentar("OpenAlex (portugues)", buscar_openalex, "cannabis " + consulta, 10)
+        tentar("Europe PMC (portugues)", buscar_europepmc,
+               ANCORA_CANNABIS + ' AND "' + consulta.replace('"', " ")[:120] + '"', 10)
+
+    estudos = _estudos()
+    # Os que mais falam do tema primeiro (titulo pesa mais que resumo).
+    estudos.sort(key=lambda f: _pontos_relevancia(f, c["termos"]), reverse=True)
+
+    fontes: list[dict[str, Any]] = []
+    if eixo == "juridico":
+        fontes.extend(FONTES_JURIDICAS)        # direito vem da base conferida, primeiro
+    fontes.extend(estudos[:14])
+    if eixo == "cultivo":
+        fontes.extend(FONTES_JURIDICAS[:3])
 
     for u in (urls or []):
         try:
@@ -698,16 +1013,10 @@ def coletar_fontes(consulta: str, urls: list[str] | None = None) -> list[dict[st
             for _f in m:
                 _f["manual"] = True      # fonte que o Fred escolheu: passa no filtro
             fontes.extend(m)
-        except Exception:
-            pass
-
-    # FONTE QUE NAO FALA DE CANNABIS NAO ENTRA                  (24/11/2026)
-    #   O artigo "Cannabis e Povos Tradicionais" saiu com fontes sobre
-    #   quilombos e sobre cultura pop coreana, achadas pela OpenAlex por
-    #   palavras soltas do tema. O escritor citou essas fontes para sustentar
-    #   frases sobre CBD. Agora so fica a fonte cujo titulo ou resumo fala de
-    #   cannabis. A base juridica conferida passa sempre.
-    fontes = [f for f in fontes if _fonte_relevante(f)]
+            rel["passos"].append({"base": "Link seu", "consulta": str(u)[:220], "achou": len(m)})
+        except Exception as exc:
+            rel["passos"].append({"base": "Link seu", "consulta": str(u)[:220], "achou": 0,
+                                  "erro": _erro_curto(exc)})
 
     if not any(f.get("fonte") == "ANVISA" for f in fontes):
         fontes.append({
@@ -718,16 +1027,39 @@ def coletar_fontes(consulta: str, urls: list[str] | None = None) -> list[dict[st
             "url": "https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/2022/anvisa-aprova-mais-tres-produtos-de-cannabis-para-uso-medicinal"
         })
 
-    # (24/11) Aqui entrava SEMPRE uma "fonte SciELO" escrita a mao (titulo,
-    # resumo e DOI 10.1590/1516-4446-2019-0631). O DOI nao abre e nenhuma
-    # busca encontra esse artigo. Citacao que nao se verifica nao entra.
-
     vistos, saida = set(), []
     for f in fontes:
         u = f.get("url")
-        if u and u not in vistos and f.get("resumo"):
+        if u and u not in vistos and f.get("resumo") and _fonte_relevante(f):
             vistos.add(u); saida.append(f)
-    return saida[:20]
+    saida = saida[:20]
+    rel["estudos"] = len([f for f in saida if f.get("fonte") != "ANVISA" and f not in FONTES_JURIDICAS])
+    rel["total"] = len(saida)
+    rel["mensagem"] = _mensagem_relatorio(rel)
+    return saida, rel
+
+
+def _mensagem_relatorio(rel: dict[str, Any]) -> str:
+    """Uma frase simples para a tela, no lugar do 'Sucesso' generico."""
+    n = rel.get("estudos", 0)
+    erros = sorted({p["base"].split(" (")[0] for p in rel.get("passos", []) if p.get("erro")})
+    partes = []
+    if n >= 3:
+        partes.append("Achei %d estudos sobre o tema. Pode aprovar." % n)
+    else:
+        partes.append("Achei só %d estudo(s), e preciso de pelo menos 3 para escrever sem inventar." % n)
+        if not rel.get("termos"):
+            partes.append("Não consegui traduzir o tema para a busca: escreva com palavras como "
+                          "'cannabis e dor crônica' ou cole links de estudos.")
+        else:
+            partes.append("Tente um tema mais amplo ou cole links de estudos no campo de fontes.")
+    if erros:
+        partes.append("Fora do ar agora: %s (tentei 3 vezes)." % ", ".join(erros))
+    return " ".join(partes)
+
+
+def coletar_fontes(consulta: str, urls: list[str] | None = None) -> list[dict[str, Any]]:
+    return coletar_fontes_com_relatorio(consulta, urls)[0]
 
 
 def _word_count(markdown: str) -> int:
@@ -1191,13 +1523,20 @@ def _redes(tema, titulo, md, llm, regra_titulo):
 
 
 def gerar_artigo(tema: str, llm: Callable[[list[dict[str, str]]], str],
-                 urls_fontes: list[str] | None = None) -> dict[str, Any]:
+                 urls_fontes: list[str] | None = None,
+                 fontes_aprovadas: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Artigo robusto em etapas. Se algo falhar no caminho, cai no gerador
     antigo de uma chamada so, para nunca deixar o Fred sem artigo."""
     tema = str(tema or "").strip()
     if len(tema) < 8 or len(tema) > 300:
         raise ValueError("O tema deve ter entre 8 e 300 caracteres.")
-    fontes = coletar_fontes(tema, urls_fontes or [])
+    # AS FONTES QUE O FRED APROVOU SAO AS QUE ENTRAM           (13/12/2026)
+    #   Antes, o passo 3 (redigir) refazia a busca do zero. O Fred aprovava
+    #   8 fontes no passo 2, a segunda busca voltava diferente (ou vazia,
+    #   se o PubMed tropecasse) e o artigo parava em "Achei so 1 estudo".
+    fontes = limpar_fontes_aprovadas(fontes_aprovadas) if fontes_aprovadas else []
+    if len(fontes) < 3:
+        fontes = coletar_fontes(tema, urls_fontes or [])
     # SEM FONTE, SEM ARTIGO                                     (25/11/2026)
     #   "Relatos de Pacientes com Fibromialgia" saiu com UMA fonte (a ANVISA,
     #   que entra em todo artigo) e o modelo inventou a lista de referencias.
@@ -1205,10 +1544,10 @@ def gerar_artigo(tema: str, llm: Callable[[list[dict[str, str]]], str],
     #   pedir outro tema ou links -- nao escrever.
     reais = [f for f in fontes if f.get("fonte") != "ANVISA" and f not in FONTES_JURIDICAS]
     if len(reais) < 3:
-        raise ValueError("Achei so %d estudo(s) sobre este tema nas bases (PubMed/OpenAlex). "
-                         "Sem pelo menos 3 fontes eu nao escrevo, para nao inventar. "
-                         "Tente o tema com outras palavras (de preferencia em ingles) "
-                         "ou cole os links dos estudos." % len(reais))
+        raise ValueError("Achei so %d estudo(s) sobre este tema (PubMed, Europe PMC e OpenAlex). "
+                         "Sem pelo menos 3 estudos eu nao escrevo, para nao inventar. "
+                         "Tente um tema mais amplo (ex.: 'cannabis e dor cronica') "
+                         "ou cole os links dos estudos no campo de fontes." % len(reais))
     try:
         try:
             import soul_variedade
