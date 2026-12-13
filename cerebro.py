@@ -5023,7 +5023,10 @@ class Handler(BaseHTTPRequestHandler):
                 tema = str(dados.get("tema") or "").strip()
                 urls = list(dados.get("urls") or [])
                 fontes = soul_wordpress.coletar_fontes(tema, urls)
-                return self._enviar(200, *self._json({"ok": True, "fontes": fontes, "total": len(fontes)}))
+                # (13/12) a tela diz quantos ESTUDOS achou, nao so "Sucesso"
+                return self._enviar(200, *self._json({"ok": True, "fontes": fontes, "total": len(fontes),
+                                                      "estudos": soul_wordpress.contar_estudos(fontes),
+                                                      "mensagem": soul_wordpress.mensagem_fontes(fontes)}))
             except Exception as erro:
                 return self._enviar(400, *self._json({"ok": False, "erro": str(erro)[:350]}))
 
@@ -5081,7 +5084,9 @@ class Handler(BaseHTTPRequestHandler):
                         mensagens, lambda _texto: None, com_ferramentas=False,
                         temperatura=temperatura, max_tokens=4096)[0]
 
-                artigo = soul_wordpress.gerar_artigo(tema, _llm_soul, urls_fontes=urls)
+                # (13/12) as fontes que o Fred aprovou no passo 2 vem junto
+                artigo = soul_wordpress.gerar_artigo(tema, _llm_soul, urls_fontes=urls,
+                                                     fontes_aprovadas=dados.get("fontes") or None)
                 return self._enviar(200, *self._json({"ok": True, "artigo": artigo}))
             except Exception as erro:
                 return self._enviar(400, *self._json({"ok": False, "erro": str(erro)[:350]}))
@@ -7218,14 +7223,18 @@ MANIFESTO = {
     "theme_color": "#0A0C11",
     # Os de fundo creme sao os que aparecem na barra de tarefas e no menu
     # Iniciar. O recorte transparente sumia no fundo escuro do Windows.
+    #
+    # O ICONE DO APP E A FOTO DO GATO, SOBRE VERDE CLARO, E FICA ASSIM.
+    # Homenagem do Fred ao gato dele e a Pipi. A marca nova (a mancha do
+    # bigode) fica na aba do navegador e no selo do menu, nunca aqui.
     "icons": [
-        {"src": "/favicon-192.png?v=3", "sizes": "192x192", "type": "image/png",
+        {"src": "/favicon-192.png?v=5", "sizes": "192x192", "type": "image/png",
          "purpose": "any"},
-        {"src": "/favicon-512.png?v=3", "sizes": "512x512", "type": "image/png",
+        {"src": "/favicon-512.png?v=5", "sizes": "512x512", "type": "image/png",
          "purpose": "any"},
-        {"src": "/icone-192.png", "sizes": "192x192", "type": "image/png",
+        {"src": "/icone-192.png?v=5", "sizes": "192x192", "type": "image/png",
          "purpose": "maskable"},
-        {"src": "/icone-512.png", "sizes": "512x512", "type": "image/png",
+        {"src": "/icone-512.png?v=5", "sizes": "512x512", "type": "image/png",
          "purpose": "maskable"},
     ],
 }
@@ -7313,6 +7322,11 @@ _ICONES = {}
 
 def icone(lado):
     """O icone do app: a foto do Bigode.
+
+    NAO TROCAR (13/12/2026): o icone do app (icone-*, favicon-180/192/512)
+    e a foto do gato Bigode sobre o verde claro, homenagem do Fred ao gato
+    dele e a Pipi. A mancha do bigode e so da aba do navegador
+    (favicon-16/32/48/64 e favicon.ico) e do selo do menu (marca.png).
 
     Antes era DESENHADO por codigo (_icone_png), e por isso o Chrome
     continuava mostrando a marca velha ao oferecer "instalar como app",
