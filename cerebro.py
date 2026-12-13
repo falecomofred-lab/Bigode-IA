@@ -7179,14 +7179,18 @@ MANIFESTO = {
     "theme_color": "#0A0C11",
     # Os de fundo creme sao os que aparecem na barra de tarefas e no menu
     # Iniciar. O recorte transparente sumia no fundo escuro do Windows.
+    #
+    # O ICONE DO APP E A FOTO DO GATO, SOBRE VERDE CLARO, E FICA ASSIM.
+    # Homenagem do Fred ao gato dele e a Pipi. A marca nova (a mancha do
+    # bigode) fica na aba do navegador e no selo do menu, nunca aqui.
     "icons": [
-        {"src": "/favicon-192.png?v=4", "sizes": "192x192", "type": "image/png",
+        {"src": "/favicon-192.png?v=5", "sizes": "192x192", "type": "image/png",
          "purpose": "any"},
-        {"src": "/favicon-512.png?v=4", "sizes": "512x512", "type": "image/png",
+        {"src": "/favicon-512.png?v=5", "sizes": "512x512", "type": "image/png",
          "purpose": "any"},
-        {"src": "/icone-192.png", "sizes": "192x192", "type": "image/png",
+        {"src": "/icone-192.png?v=5", "sizes": "192x192", "type": "image/png",
          "purpose": "maskable"},
-        {"src": "/icone-512.png", "sizes": "512x512", "type": "image/png",
+        {"src": "/icone-512.png?v=5", "sizes": "512x512", "type": "image/png",
          "purpose": "maskable"},
     ],
 }
