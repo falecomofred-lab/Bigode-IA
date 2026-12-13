@@ -123,8 +123,9 @@ _CITA = re.compile(r"\[\d{1,3}\]|\{[A-Za-z0-9_,\s]+\}")
 # jurídico mais comum em texto de cannabis no Brasil.
 _NORMA_AUTORIZA = re.compile(
     r"\b(rdc|resolucao|anvisa|portaria|norma|regra)\b(?:[^.]|\.(?=\d)){0,120}?"
-    r"\b(autoriz\w*|liber\w*|legaliz\w*|permit\w*|aprov\w*)\s+(o\s+|a\s+)?"
-    r"(uso|consumo|plantio|cultivo caseiro|autocultivo)\b"
+    r"\b(autoriz\w*|liber\w*|legaliz\w*|permit\w*|aprov\w*)\s+(?:(?:o|a|os|as)\s+)?"
+    r"(?:(?:produtos?|derivados?|medicamentos?)\s+(?:de\s+|da\s+)?(?:cannabis\s+)?)?"
+    r"(?:para\s+(?:o\s+)?)?(uso|consumo|plantio|cultivo caseiro|autocultivo)\b"
     r"|\b(uso|consumo)\s+(medicinal\s+|recreativo\s+)?(da\s+cannabis\s+|de\s+cannabis\s+|da\s+maconha\s+)?"
     r"(foi\s+|esta\s+|e\s+)?(liberad\w*|legalizad\w*|autorizad\w*)\b(?:[^.]|\.(?=\d)){0,60}\b(rdc|anvisa|resolucao)\b")
 

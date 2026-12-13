@@ -600,7 +600,10 @@ COMO CITAR
 
 COMO NÃO SOAR COMO MÁQUINA
 - Nunca repita a mesma estrutura de frase em sequência. Dois fatos com a forma "X teve mais chance de Y comparado ao placebo" viram um período só, ou o segundo é reescrito de outro jeito. Quatro frases iguais em fila é o defeito mais visível de texto automático.
-- Não termine todas as frases do parágrafo com a mesma citação: agrupe os fatos da mesma fonte num período mais longo e cite uma vez.
+- Não termine todas as frases do parágrafo com a mesma citação: agrupe os fatos da mesma fonte num período mais longo e cite uma vez. Quatro frases seguidas da mesma fonte são reprovadas pelo auditor.
+- Depois de dois ou três fatos, escreva uma frase SEM citação dizendo o que eles significam para o leitor ("Na prática, isso quer dizer que..."). É ela que transforma dados em texto.
+- O texto começa com um parágrafo de abertura, antes do primeiro subtítulo: a pergunta do leitor ou a cena do espelho, sem citação e sem número.
+- Evite as fórmulas "tem ganhado espaço", "cada vez mais", "no cenário atual", "desempenha um papel".
 - Abra com a pergunta do leitor ou com a cena/dúvida do ESPELHO. A cena só pode vir dos FATOS ou da dúvida real do leitor: nunca invente pessoa, nome, caso ou lugar.
 - Escreva em voz ativa, com períodos de tamanhos diferentes. Explique o termo técnico na primeira vez que ele aparecer.
 - Feche dizendo o que se sabe, com que firmeza, e o que ainda não se sabe. Não feche com promessa, nem com lição de moral ("cabe a cada um", "é fundamental que", "a sociedade precisa").
@@ -727,7 +730,8 @@ def redigir(tema, fatos, base_legal, glossario, llm,
                    "(sem fato que sustente, apague a frase):\n" + "\n".join("- " + c for c in correcoes))
     sistema = SISTEMA_REDATOR + (("\n\nREGRAS DO FRED:\n" + regras_fred) if regras_fred else "")
     art = _json(_chamar(llm, sistema, pedido, 0.3))
-    art["markdown"] = _consertar_citacoes(str(art.get("markdown") or ""), fatos)
+    art["markdown"] = _consertar_grafia(_consertar_citacoes(str(art.get("markdown") or ""), fatos))
+    art["titulo"] = _consertar_grafia(str(art.get("titulo") or ""))
     art["limite_palavras"] = limite
     return art
 
@@ -754,6 +758,24 @@ def redigir(tema, fatos, base_legal, glossario, llm,
 #   com aquele número. {T4} continua valendo. {99} sem T99 na lista
 #   segue sendo erro, e DEVE seguir: citação para fato que não existe é
 #   a alucinação que o pipeline inteiro existe para pegar.
+# ── GRAFIA SE CONSERTA, NÃO SE REPROVA ─────────────────── (13/12/2026)
+#   O primeiro artigo real foi marcado por "Cannabinoides" (grafia
+#   inglesa). É troca mecânica, sem risco de mudar sentido: o código
+#   conserta antes do auditor, em vez de gastar uma rodada do redator.
+_GRAFIA = [
+    (r"\bCannabinoide", "Canabinoide"), (r"\bcannabinoide", "canabinoide"),
+    (r"\bCannabidiol\b(?! \()", "Canabidiol"), (r"\bcannabidiol\b(?! \()", "canabidiol"),
+    (r"\bendocannabinoide", "endocanabinoide"), (r"\bEndocannabinoide", "Endocanabinoide"),
+    (r"\bfitocannabinoide", "fitocanabinoide"),
+]
+
+
+def _consertar_grafia(texto: str) -> str:
+    for rx, certo in _GRAFIA:
+        texto = re.sub(rx, certo, texto or "")
+    return texto
+
+
 def _consertar_citacoes(md: str, fatos: list[dict]) -> str:
     validos = {f["id"] for f in fatos}
 
@@ -893,8 +915,15 @@ def conferir_frase(fr: str, citados: list[dict]) -> list[tuple[str, str]]:
             achados.append(("populacao trocada",
                             "O fato fala de uso médico E recreativo; a frase ficou só com %s — «%s»"
                             % ("o médico" if med else "o recreativo", fr[:160])))
-    if not (_palavras_de_conteudo(sem) & _palavras_de_conteudo(
-            " ".join(c.get("texto", "") for c in citados))):
+    # (13/12, tarde) No primeiro artigo real a regra acusou «Um ensaio
+    # clínico randomizado com 374 participantes avaliou...» -- frase certa.
+    # Agora vale como sustentação: um número em comum (2+ dígitos) ou um
+    # radical em comum com o texto OU com o trecho em inglês ("legal",
+    # "randomized/randomizado" casam pelo radical).
+    base_sust = " ".join(c.get("texto", "") + " " + c.get("trecho_literal", "") for c in citados)
+    nums_frase = {x for x in numeros(sem) if x >= 10}
+    if not (_palavras_de_conteudo(sem) & _palavras_de_conteudo(base_sust)) and \
+            not (nums_frase & numeros(base_sust)):
         achados.append(("citacao nao sustenta",
                         "A frase não tem nenhuma palavra em comum com o fato que cita — "
                         "a citação não sustenta o que foi escrito — «%s»" % fr[:160]))
@@ -1021,6 +1050,34 @@ def auditar_codigo(art: dict, fatos: list[dict], base_legal: dict, glossario: di
             regras.append((_regra, _texto))
     except ImportError:
         pass
+    # ── TEXTO QUE VIROU LISTA DE FATOS ──────────────────── (13/12/2026)
+    #   O primeiro artigo real tinha nove frases seguidas terminando em
+    #   [2]: cada fato numa frase, um atrás do outro. É o que mais dá cara
+    #   de máquina, e o pedido do Fred é texto que pareça escrito por
+    #   gente. Quatro frases seguidas da mesma fonte no mesmo parágrafo
+    #   viram erro, e a correção pede para juntar em períodos.
+    for par in re.split(r"\n\s*\n", md):
+        if par.strip().startswith("#"):
+            continue
+        seq, anterior = 0, None
+        for fr in frases(par):
+            fontes_fr = {por_id[i]["fonte"] for i in _ids(fr) if i in por_id}
+            atual = next(iter(fontes_fr)) if len(fontes_fr) == 1 else None
+            seq = seq + 1 if (atual is not None and atual == anterior) else (1 if atual is not None else 0)
+            anterior = atual
+            if seq == 4:
+                _t = ("O parágrafo virou lista: 4 ou mais frases seguidas, cada uma com um fato "
+                      "da mesma fonte. Junte os fatos em 2 ou 3 períodos, explique o que eles "
+                      "significam juntos e cite uma vez no fim de cada período — «%s»" % fr[:120])
+                crit.append(_t)
+                regras.append(("texto em lista", _t))
+                break
+    corpo_md = md.strip()
+    if corpo_md.startswith("#") or not corpo_md:
+        _t = ("Falta a abertura: o texto começa direto num subtítulo. Abra com um parágrafo "
+              "curto, sem citação, com a pergunta do leitor ou a cena do espelho.")
+        crit.append(_t)
+        regras.append(("sem abertura", _t))
     # ── SEÇÃO FORA DO ESPELHO (ordem 3) ────────────────── (13/12/2026)
     #   Os blocos do espelho, mais a seção de limites e, no máximo, uma de
     #   fechamento. Contar é mais firme que comparar títulos, que o redator
@@ -1163,7 +1220,11 @@ def classificar_apontamentos(ia_probs: list[dict], md: str) -> tuple[list, list,
                              "decisao": "recusado",
                              "motivo": "a frase apontada não está no texto"})
             continue
-        if tipo in ESSENCIAIS_IA:
+        # Frase SEM citação é ligação; o código já barra nela número e norma.
+        # A IA acusar "não sustentada" ali (ex.: «Nenhum estudo incluído é
+        # brasileiro», que é verdade) não trava o artigo.
+        sem_citacao = not CITACAO.search(frase) and not re.search(r"\[\d{1,3}\]", frase)
+        if tipo in ESSENCIAIS_IA and not (tipo == "nao_sustentada" and sem_citacao):
             aceitos.append(texto)
             registro.append({"origem": "auditor de IA", "regra": tipo, "trecho": frase[:200],
                              "decisao": "aceito", "motivo": str(p.get("explicacao", ""))[:200]})

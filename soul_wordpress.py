@@ -707,7 +707,11 @@ FONTES_JURIDICAS: list[dict[str, Any]] = [
         # A REGRA DE HOJE                                   (27/11/2026)
         "fonte": "ANVISA",
         "vigencia": "EM VIGOR desde 04/05/2026",
-        "titulo": "RDC nº 1.015/2026 — autorização sanitária de produtos de Cannabis para uso medicinal humano (substitui a RDC 327/2019)",
+        # (13/12) Título com a mesma redação da base legal conferida: a
+        # RDC define requisitos para o PRODUTO. "Autorização ... para uso"
+        # no título virou, no primeiro artigo real, "a RDC autoriza
+        # produtos para uso medicinal" -- o erro que a análise proíbe.
+        "titulo": "RDC nº 1.015/2026 — requisitos de fabricação, importação, comercialização, prescrição e dispensação de produtos de Cannabis para uso medicinal humano (substitui a RDC 327/2019)",
         "ano": "2026",
         "periodico": "Diário Oficial da União",
         "pmid": "",
@@ -2059,7 +2063,8 @@ def _redes(tema, titulo, md, llm, regra_titulo):
     pedido = (
         "Artigo pronto (trecho):\n" + md[:7000] +
         "\n\nCom base no artigo, responda SOMENTE JSON com: title (titulo final; " + regra_titulo +
-        "), slug, excerpt (2 frases), tags (6 a 10), slides (7 frases de no maximo 35 palavras "
+        "), slug, excerpt (2 frases: a pergunta do leitor e o achado principal, sem 'tem ganhado "
+        "espaço', 'cada vez mais' ou 'no cenário atual'), tags (6 a 10), slides (7 frases de no maximo 35 palavras "
         "para carrossel), instagram_caption (ate 150 palavras), whatsapp_summary (ate 120 palavras). "
         "Titulo sugerido na pauta: " + (titulo or tema))
     return _json_from_text(llm([{"role": "system", "content": LINHA_EDITORIAL},

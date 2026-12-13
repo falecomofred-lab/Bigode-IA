@@ -397,6 +397,36 @@ def _maiuscula(texto: str) -> str:
     return texto[:1].upper() + texto[1:] if texto else texto
 
 
+# ── A MESMA CITAÇÃO NÃO SE REPETE FRASE A FRASE ─────────── (13/12/2026)
+#   O primeiro artigo real terminava nove frases seguidas com [2]. Na
+#   imprensa e na divulgação científica, frases seguidas da mesma fonte
+#   levam a referência uma vez, no fim da sequência. O auditor já
+#   conferiu frase a frase ANTES deste passe; aqui só se tira o [n]
+#   repetido, e só quando a frase tem uma citação única, no fim, igual à
+#   da frase seguinte.
+_FIM_CITA = re.compile(r"\s*(\[\d{1,3}\])([.!?:;]?)\s*$")
+
+
+def _citar_uma_vez(md: str) -> tuple[str, int]:
+    removidas = 0
+    blocos = re.split(r"(\n\s*\n)", md or "")
+    for i, bloco in enumerate(blocos):
+        if not bloco.strip() or bloco.lstrip().startswith(("#", "-", "*", "|")) or re.match(r"^\s*\n", bloco):
+            continue
+        frases = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ\"“(])", bloco.strip())
+
+        def unica(f):
+            m = _FIM_CITA.search(f)
+            return m.group(1) if (m and len(re.findall(r"\[\d{1,3}\]", f)) == 1) else None
+        refs = [unica(f) for f in frases]
+        for j in range(len(frases) - 1):
+            if refs[j] and refs[j] == refs[j + 1]:
+                frases[j] = _FIM_CITA.sub(lambda m: m.group(2), frases[j])
+                removidas += 1
+        blocos[i] = " ".join(frases)
+    return "".join(blocos), removidas
+
+
 def passe_de_voz(md: str) -> tuple[str, list[str]]:
     """Devolve (markdown limpo, lista do que foi cortado)."""
     cortes: list[str] = []
@@ -425,6 +455,10 @@ def passe_de_voz(md: str) -> tuple[str, list[str]]:
         nova = re.sub(r",\s*([,.;])", r"\1", nova)
         linhas.append(nova)
     texto = "\n".join(linhas)
+    texto, n_juntas = _citar_uma_vez(texto)
+    if n_juntas:
+        cortes.append("%d citação(ões) repetida(s) em frases seguidas da mesma fonte: "
+                      "ficou uma no fim de cada sequência" % n_juntas)
     # Fecho moral: só no último parágrafo de texto, e só frase SEM citação.
     pars = re.split(r"(\n\s*\n)", texto)
     for i in range(len(pars) - 1, -1, -1):
