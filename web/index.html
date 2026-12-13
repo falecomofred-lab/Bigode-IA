@@ -191,6 +191,7 @@ header{height:56px;flex-shrink:0;display:flex;align-items:center;gap:11px;
 .selo{width:27px;height:27px;border-radius:9px;display:grid;place-items:center;
       background:linear-gradient(140deg,var(--ac2),var(--ac));overflow:hidden}
 .marca b{font-size:16px;font-weight:600;letter-spacing:-.2px}
+.logo-bigode{height:22px;width:auto;display:block}
 .marca i{font-size:11px;letter-spacing:2.2px;color:var(--fraco);font-weight:700;
          font-style:normal;margin-left:3px}
 .tituloTopo{font-size:14px;color:var(--txt2);white-space:nowrap;overflow:hidden;
@@ -1604,9 +1605,10 @@ body.diag #logs-discreto{display:block}
 
 <aside class="lateral" id="lateral">
   <div class="lcab">
+    <!-- LOGO COMPLETO (13/12/2026): a mancha do bigode + "bigode IA".
+         A foto do gato continua no icone do app e na tela inicial. -->
     <div class="marca">
-      <div class="selo"><img src="/img/marca.png" alt="" onerror="this.remove()"></div>
-      <b>Bigode</b><i>IA</i>
+      <img class="logo-bigode" src="/img/logo-bigode.png?v=1" alt="Bigode IA">
     </div>
   </div>
 
