@@ -604,6 +604,10 @@ COMO NÃO SOAR COMO MÁQUINA
 - Depois de dois ou três fatos, escreva uma frase SEM citação dizendo o que eles significam para o leitor ("Na prática, isso quer dizer que..."). É ela que transforma dados em texto.
 - O texto começa com um parágrafo de abertura, antes do primeiro subtítulo: a pergunta do leitor ou a cena do espelho, sem citação e sem número.
 - Evite as fórmulas "tem ganhado espaço", "cada vez mais", "no cenário atual", "desempenha um papel".
+- Você descreve o que as fontes dizem; não defende causa. Nada de 1ª pessoa do plural ("devemos", "precisamos", "promovermos") nem de "urgente necessidade". Se a fonte opina, atribua: "o autor defende que...".
+- Não copie a frase do fato: reescreva com as suas palavras.
+- Benefício ou efeito em doença só com fato de fonte clínica (diretriz, revisão sistemática, ensaio, estudo observacional). Revisão narrativa, texto jurídico ou social não sustenta eficácia.
+- Diga a mesma ideia uma vez só no texto.
 - Abra com a pergunta do leitor ou com a cena/dúvida do ESPELHO. A cena só pode vir dos FATOS ou da dúvida real do leitor: nunca invente pessoa, nome, caso ou lugar.
 - Escreva em voz ativa, com períodos de tamanhos diferentes. Explique o termo técnico na primeira vez que ele aparecer.
 - Feche dizendo o que se sabe, com que firmeza, e o que ainda não se sabe. Não feche com promessa, nem com lição de moral ("cabe a cada um", "é fundamental que", "a sociedade precisa").
@@ -613,6 +617,8 @@ COMO NÃO SOAR COMO MÁQUINA
 
 LIMITES QUE NÃO SE NEGOCIAM
 - Lei e norma: só as da BASE LEGAL enviada, com número e status exatos; a RDC nº 327/2019 só no passado, como revogada.
+- Não escreva que "a lei proíbe a cannabis" sem a ressalva na mesma frase: a própria Lei de Drogas permite que a União autorize o plantio para fins medicinais ou científicos. Só cite o número da lei se ela estiver na BASE LEGAL ou nos FATOS. RDC é "publicada", não "promulgada". O Brasil não tem "legalização parcial".
+- Na seção de limites, fale do que as fontes deste texto não trazem, nunca "não há estudos sobre...".
 - Nunca indique dose ao leitor, nunca prometa cura, nunca use superlativo sem fonte. Relatar a dose usada num estudo, citando o fato, é permitido; sugerir o que tomar, não.
 - Não escreva que a eficácia ou a segurança está comprovada, estabelecida ou confirmada.
 
@@ -767,6 +773,8 @@ _GRAFIA = [
     (r"\bCannabidiol\b(?! \()", "Canabidiol"), (r"\bcannabidiol\b(?! \()", "canabidiol"),
     (r"\bendocannabinoide", "endocanabinoide"), (r"\bEndocannabinoide", "Endocanabinoide"),
     (r"\bfitocannabinoide", "fitocanabinoide"),
+    # Nome científico em itálico e com maiúscula no gênero.
+    (r"(?<![*\w])[Cc]annabis sativa(?![*\w])", "*Cannabis sativa*"),
 ]
 
 
@@ -896,11 +904,52 @@ def _palavras_de_conteudo(texto: str) -> set[str]:
     return {p[:5] for p in re.findall(r"[a-z]{5,}", normalizar(texto)) if p not in _VAZIAS}
 
 
-def conferir_frase(fr: str, citados: list[dict]) -> list[tuple[str, str]]:
-    """Erros de população e de sustentação numa frase citada."""
+# ── A ANÁLISE DO ARTIGO DE PROIBICIONISMO ─────────────── (13/12/2026)
+#   CÓPIA. «Revela-se a urgente necessidade de promovermos...» era o
+#   resumo da fonte [3] quase palavra por palavra. Dez palavras seguidas
+#   iguais ao trecho ou ao fato é cópia: reescreva e atribua.
+#   AFIRMAÇÃO CLÍNICA COM FONTE QUE NÃO É CLÍNICA. «Estudos destacam
+#   benefícios em epilepsia e Alzheimer [3]» citava um artigo de
+#   políticas públicas. Benefício em doença só com fonte clínica
+#   (diretriz, revisão sistemática, ensaio, estudo observacional).
+_SEQ_COPIA = 10
+_CLAIM_CLINICO = re.compile(
+    r"\b(benefici\w*|eficac\w*|eficaz\w*|propriedades terapeutic\w*|tratamento d[aeo]s?|alivi\w*"
+    r"|melhor(a|ou|aram)|reduz\w*|control(e|a|ou) d[aeo]s?)\b")
+_ALVO_CLINICO = re.compile(
+    r"terapeut|doenc|sintom|pacient|epileps|alzheimer|demenc|\bdor\b|dores|ansiedad|depress|cancer"
+    r"|convuls|autis|esclerose|parkinson|nausea|insonia|sono\b")
+_DESENHOS_NAO_CLINICOS = {"outro", "norma", "revisao_narrativa"}
+
+
+def _sequencias(texto: str, n: int) -> set[tuple]:
+    p = re.findall(r"[a-z0-9]+", normalizar(texto))
+    return {tuple(p[i:i + n]) for i in range(len(p) - n + 1)}
+
+
+def conferir_frase(fr: str, citados: list[dict], desenho: dict | None = None) -> list[tuple[str, str]]:
+    """Erros de população, sustentação, cópia e evidência numa frase citada."""
     if not citados:
         return []
     achados = []
+    limpa = CITACAO.sub(" ", re.sub(r"\[\d{1,3}\]", " ", fr))
+    # Norma fica de fora: a descrição dela vem da nossa base legal, e
+    # repetir a redação exata de uma norma é precisão, não plágio.
+    nao_norma = [c for c in citados if not desenho or desenho.get(c.get("fonte")) != "norma"]
+    origem = " || ".join(c.get("trecho_literal", "") + " || " + c.get("texto", "") for c in nao_norma)
+    if nao_norma and _sequencias(limpa, _SEQ_COPIA) & _sequencias(origem, _SEQ_COPIA):
+        achados.append(("copia da fonte",
+                        "Trecho copiado da fonte quase palavra por palavra. Reescreva com as suas "
+                        "palavras e atribua ('o artigo de 2024 argumenta que...') — «%s»" % fr[:160]))
+    if desenho:
+        tipos = {desenho.get(c.get("fonte")) for c in citados}
+        n_limpa = normalizar(limpa)
+        if (tipos and tipos <= _DESENHOS_NAO_CLINICOS and _CLAIM_CLINICO.search(n_limpa)
+                and _ALVO_CLINICO.search(n_limpa)):
+            achados.append(("afirmacao clinica sem fonte clinica",
+                            "Afirma benefício ou efeito em saúde citando fonte que não é estudo "
+                            "clínico (revisão narrativa, texto jurídico ou social). Tire a "
+                            "afirmação ou atribua só a opinião do autor — «%s»" % fr[:160]))
     sem = normalizar(CITACAO.sub(" ", re.sub(r"\[\d{1,3}\]", " ", fr)))
     fato_txt = " ".join(normalizar(c.get("texto", "")) + " " + normalizar(c.get("trecho_literal", ""))
                         for c in citados)
@@ -1007,7 +1056,8 @@ def auditar_codigo(art: dict, fatos: list[dict], base_legal: dict, glossario: di
             fora = sorted(x for x in nums - ok if not (1900 <= x <= 2100))
             if fora:
                 crit.append("Número(s) %s não estão nos fatos citados: «%s»" % (fora, fr[:140]))
-        for _regra, _texto in conferir_frase(fr, [por_id[i] for i in ids if i in por_id]):
+        for _regra, _texto in conferir_frase(fr, [por_id[i] for i in ids if i in por_id],
+                                             contexto.get("desenho")):
             crit.append(_texto)
             regras.append((_regra, _texto))
         modelos = {por_id[i].get("modelo") for i in ids if i in por_id}
@@ -1071,6 +1121,35 @@ def auditar_codigo(art: dict, fatos: list[dict], base_legal: dict, glossario: di
                       "significam juntos e cite uma vez no fim de cada período — «%s»" % fr[:120])
                 crit.append(_t)
                 regras.append(("texto em lista", _t))
+                break
+    # ── LIMITAÇÃO É DAS FONTES, NÃO DA CIÊNCIA INTEIRA ──── (13/12/2026)
+    #   «Não há estudos sobre a eficácia em contextos sociais no país» é
+    #   uma afirmação sobre TODA a literatura, sem fonte. O que o texto
+    #   sabe é o que as fontes usadas trazem ou não trazem.
+    for bloco in re.split(r"(?m)^(?=#{2,4}\s)", md):
+        cab = bloco.split("\n", 1)[0]
+        if not re.match(r"#{2,4}\s.*\b(limita\w*|limites?|lacunas?)\b", cab, re.I):
+            continue
+        for fr in frases(bloco):
+            n = normalizar(fr)
+            if (not _ids(fr) and re.search(r"\b(nao ha|nao existem?|inexist\w*|nenhum|nenhuma) "
+                                           r"(estudos?|pesquisas?|dados|evidencias?)\b", n)
+                    and not re.search(r"\b(fontes?|estudos?) (usad|consultad|deste texto|citad|reunid)", n)):
+                _t = ("Na seção de limites, afirmação sobre toda a literatura sem fonte. Escreva "
+                      "o que as fontes usadas não trazem ('as fontes deste texto não medem...') — «%s»"
+                      % fr[:140])
+                crit.append(_t)
+                regras.append(("limitacao sem fonte", _t))
+    # ── A MESMA IDEIA DUAS VEZES ───────────────────────── (13/12/2026)
+    todas = [fr for fr in frases(md) if len(_palavras_de_conteudo(fr)) >= 8]
+    for i in range(len(todas)):
+        a = _palavras_de_conteudo(todas[i])
+        for j in range(i + 1, len(todas)):
+            b = _palavras_de_conteudo(todas[j])
+            if len(a & b) / len(a | b) >= 0.6:
+                _t = "A mesma ideia aparece duas vezes. Corte uma — «%s»" % todas[j][:140]
+                crit.append(_t)
+                regras.append(("ideia repetida", _t))
                 break
     corpo_md = md.strip()
     if corpo_md.startswith("#") or not corpo_md:
@@ -1308,7 +1387,17 @@ def gerar(tema: str, fontes: list[dict], llm: Callable,
         except ImportError:
             tem_brasil = True
     esp = espelho(tema, fatos, fichas, llm, bool(tem_brasil))
-    contexto = {"tem_brasil": bool(tem_brasil), "espelho": esp}
+    contexto = {"tem_brasil": bool(tem_brasil), "espelho": esp,
+                "desenho": {x["n"]: x["desenho"] for x in fichas}}
+    # O TEMA PEDE DADO? (13/12) Sem nenhum fato com número, o texto vira
+    # opinião bem escrita. Não bloqueia (história e direito não têm
+    # número), mas o Fred precisa saber antes de publicar.
+    com_numero = [f for f in fatos
+                  if {x for x in numeros(f["texto"]) if not (1900 <= x <= 2100)}]
+    if not com_numero:
+        _diario("Sem dado numérico",
+                "nenhuma fonte selecionada traz número (quantos pacientes, quanto custa, quantas "
+                "ações). O texto vai descrever, não medir", "aviso")
 
     correcoes, tentativas = None, 0
     historico: list[dict] = []          # apontamentos de todas as tentativas
@@ -1380,6 +1469,7 @@ def gerar(tema: str, fontes: list[dict], llm: Callable,
            "fatos": fatos, "descartados": descartados, "criticos": criticos,
            "pendencias_ia": pendencias_ia, "apontamentos": apontamentos,
            "apontamentos_historico": historico,
+           "sem_dado_numerico": not com_numero,
            "espelho": esp,
            "avisos": avisos, "tentativas": tentativas, "palavras": aud["palavras"],
            "limite_palavras": art.get("limite_palavras"),

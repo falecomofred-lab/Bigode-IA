@@ -148,12 +148,34 @@ _CHAMADA_AO_LEITOR = re.compile(
 # onde, senão o leitor entende que é prática daqui.
 _VIA_DE_FORA = re.compile(
     r"\b(fumad\w*|fumar|fumav\w*|fumando|baseados?|cigarros? de (maconha|cannabis)"
-    r"|vaporiz\w*|inalad\w*|inalac\w*|comestive\w*|edibles?|brownies?|gomas? de)\b")
+    r"|comestive\w*|edibles?|brownies?|gomas? de)\b")
+# (13/12) Vaporizar/inalar saiu da lista: a RDC 1.015/2026 incluiu a via
+# inalatória entre as permitidas (base legal, pontos-chave). Barrar seria
+# acusar como "de fora" uma via que é daqui.
 _CONTEXTO_PAIS = re.compile(
     r"\b(brasil\w*|eua|estados unidos|norte-american\w*|canad\w*|europ\w*|exterior"
     r"|outros paises|fora do brasil|reino unido|britanic\w*|israel\w*|holand\w*|alem\w*"
     r"|australi\w*|uruguai\w*|mexic\w*|colombi\w*|portug\w*|espanh\w*|chin\w*|japon\w*"
     r"|internacional\w*|paises onde|pais onde|no pais do estudo)\b")
+
+# ── O QUE A ANÁLISE DO ARTIGO DE PROIBICIONISMO PEDIU ──── (13/12/2026)
+#   Opinião e 1ª pessoa do plural ("urgente necessidade de promovermos")
+#   quebram o "Ciência, sem venda". O Soul descreve; não milita.
+_OPINIAO = re.compile(
+    r"\b(promovermos|devemos|precisamos|temos que|lutemos|defendemos|nossa sociedade|nosso pais"
+    r"|nossas? politicas?|urgente necessidade|e urgente|faz-se necessari\w*|revela-se a necessidade"
+    r"|inadmissivel|absurd\w*|retrograd\w*|injust\w*|cruel\w*"
+    r"|necessidade de (promover|mudar|rever|alterar|aprimorar|reformar|superar)"
+    r"|(precisa|precisam|deve|devem|deveria|deveriam) (mudar|ser revist\w*|ser alterad\w*|ser reformad\w*|acabar))\b")
+# "A legislação proíbe a cannabis" sem a exceção medicinal é meia verdade:
+# a Lei 11.343/2006, art. 2º, parágrafo único, já prevê o uso medicinal.
+_PROIBE = re.compile(
+    r"\b(legislacao|lei|estado|brasil)\b[^.]{0,40}\bproib\w*\b[^.]{0,30}\b(cannabis|maconha|planta)\b"
+    r"|\b(cannabis|maconha|planta)\b[^.]{0,20}\b(e|esta|continua|segue|permanece)\s+(totalmente\s+|ainda\s+)?proibid")
+_EXCECAO = re.compile(r"\b(exceto|exceca\w*|salvo|ressalva|autoriza\w*|permit\w*"
+                      r"|paragrafo unico|art\.? ?2|mediante|com prescricao)\b")
+_PROMULGADA = re.compile(r"\b(rdc|resolucao|portaria)\b(?:[^.]|\.(?=\d)){0,60}\bpromulgad\w*")
+_TERMO_IMPRECISO = re.compile(r"\b(legalizacao|descriminalizacao|liberacao) parcial\b")
 
 # Título que promete mais do que a evidência entrega.
 _TITULO_BRASIL = re.compile(r"\b(brasil\w*|no pais|nacional)\b")
@@ -195,6 +217,8 @@ def essenciais(titulo: str, md: str, tem_brasil: bool) -> list[tuple[str, str]]:
                         "O título fala do Brasil, mas nenhum estudo usado foi feito no "
                         "Brasil. Reescreva o título no tamanho da evidência (ex.: 'o que "
                         "estudos de fora mostram') — «%s»" % titulo[:120]))
+    if tit and _OPINIAO.search(tit):
+        achados.append(("tom opinativo", "O título defende uma causa — «%s»" % titulo[:120]))
     if tit and _TITULO_ABSOLUTO.search(tit):
         achados.append(("titulo maior que a evidencia",
                         "O título promete cura, prova ou garantia — «%s»" % titulo[:120]))
@@ -216,9 +240,25 @@ def essenciais(titulo: str, md: str, tem_brasil: bool) -> list[tuple[str, str]]:
             elif _RECOMENDA.search(s) and not citada and not _CHAMADA_AO_LEITOR.search(s):
                 achados.append(("recomendacao sem fonte",
                                 "Recomendação sem fonte que a sustente — «%s»" % fr[:160]))
+            if _OPINIAO.search(s):
+                achados.append(("tom opinativo",
+                                "Opinião ou 1ª pessoa do plural. O Soul descreve o que as fontes "
+                                "dizem, sem defender causa — «%s»" % fr[:160]))
+            if _PROIBE.search(s) and not _EXCECAO.search(s):
+                achados.append(("norma imprecisa",
+                                "Diz que a lei proíbe a cannabis sem a exceção: a Lei 11.343/2006, "
+                                "art. 2º, parágrafo único, prevê o uso medicinal e científico com "
+                                "autorização — «%s»" % fr[:160]))
+            if _PROMULGADA.search(s):
+                achados.append(("norma imprecisa",
+                                "RDC é publicada, não promulgada (promulgação é de lei) — «%s»" % fr[:160]))
+            if _TERMO_IMPRECISO.search(s):
+                achados.append(("norma imprecisa",
+                                "'Legalização parcial' não descreve o regime brasileiro: há uso "
+                                "medicinal com prescrição e produto autorizado pela Anvisa — «%s»" % fr[:160]))
             if _VIA_DE_FORA.search(s) and not contexto_no_paragrafo:
                 achados.append(("via de administracao sem contexto",
-                                "Via de uso que não existe como produto regulado no Brasil, sem "
+                                "Via de uso que não existe como produto regulado no Brasil (fumar, comestível), sem "
                                 "dizer de que país é o dado — «%s»" % fr[:160]))
     vistos, unicos = set(), []
     for a in achados:

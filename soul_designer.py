@@ -458,9 +458,30 @@ def _destaques(artigo: dict[str, Any], t: dict[str, str]) -> str:
     Cartão com título e sem conteúdo é pior que cartão nenhum: ocupa espaço
     e sugere que algo não carregou.
     """
-    resumo = str(artigo.get("resumo") or "").strip()
-    if not resumo:
+    # ── DESTAQUE É EVIDÊNCIA, NÃO RESUMO ────────────────── (13/12/2026)
+    #   O cartão mostrava o resumo das redes, que repetia a abertura e a
+    #   seção seguinte ("dificulta o acesso e gera judicialização" três
+    #   vezes na mesma página). Agora ele traz até duas frases do próprio
+    #   artigo que tenham número e citação [n] -- já conferidas pelo
+    #   auditor. Sem frase assim, o cartão não aparece.
+    md = re.split(r"(?im)^\s*#{1,6}\s*(refer[eê]ncias?\s+verificadas?|fontes\s+consultadas)\s*$",
+                  str(artigo.get("markdown") or ""))[0]
+    escolhidas = []
+    for par in re.split(r"\n\s*\n", md):
+        if par.strip().startswith(("#", "*Reda")):
+            continue
+        for fr in re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])", par.strip()):
+            numeros = [n for n in re.findall(r"(?<![\[\d])\d[\d.,]*", re.sub(r"\[\d{1,3}\]", "", fr))
+                       if not re.fullmatch(r"(19|20)\d\d", n)]
+            if numeros and re.search(r"\[\d{1,3}\]", fr) and len(fr) <= 260:
+                escolhidas.append(fr.strip())
+            if len(escolhidas) == 2:
+                break
+        if len(escolhidas) == 2:
+            break
+    if not escolhidas:
         return ""
+    resumo = " ".join(escolhidas)
     # SEM CAIXA. Fundo levíssimo do tema, régua grossa só à esquerda, e o
     # texto em serifa como o corpo -- é um aparte do artigo, não um widget.
     return (
