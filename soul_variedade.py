@@ -364,3 +364,105 @@ def carimbar_marca(caminho: str) -> str:
         return str(novo)
     except Exception:
         return caminho
+
+
+# ══════════════════════════════════════════════════════════════════════
+# PASSE DE VOZ                                              (13/12/2026)
+# ══════════════════════════════════════════════════════════════════════
+#
+#   Ordem 5 da análise do redator Soul. Um passe SEPARADO, depois do
+#   auditor, que só corta: muleta ("apesar disso", "é importante
+#   ressaltar"), seção genérica numerada e fecho moral.
+#
+#   É feito pelo código, não pelo motor, de propósito: um motor
+#   "melhorando o estilo" pode mexer num número ou numa citação que o
+#   auditor acabou de conferir. Aqui nada é acrescentado — só tirado —,
+#   e frase com citação [n] nunca é apagada inteira.
+MULETAS = [
+    r"apesar disso,?\s*", r"[ée] importante (ressaltar|destacar|lembrar|notar|mencionar) que\s*",
+    r"vale (ressaltar|destacar|lembrar|mencionar) que\s*", r"cabe (ressaltar|destacar) que\s*",
+    r"nesse sentido,\s*", r"diante disso,\s*", r"dessa forma,\s*", r"em suma,\s*",
+    r"em resumo,\s*", r"em conclus[ãa]o,\s*",
+]
+SECOES_GENERICAS = re.compile(
+    r"^(introdu[çc][ãa]o|conclus[ãa]o|conclus[õo]es|considera[çc][õo]es finais|"
+    r"resumo|contexto geral|vis[ãa]o geral)$", re.I)
+FECHO_MORAL = re.compile(
+    r"\b(cabe a (cada um|n[óo]s|sociedade)|[ée] (fundamental|essencial|imprescind[íi]vel) que|"
+    r"a sociedade (precisa|deve)|precisamos (todos )?|devemos (todos )?|"
+    r"s[óo] assim (ser[áa]|poderemos)|o futuro (da|do) .{0,40} depende)", re.I)
+
+
+def _maiuscula(texto: str) -> str:
+    return texto[:1].upper() + texto[1:] if texto else texto
+
+
+def passe_de_voz(md: str) -> tuple[str, list[str]]:
+    """Devolve (markdown limpo, lista do que foi cortado)."""
+    cortes: list[str] = []
+    linhas = []
+    for linha in (md or "").split("\n"):
+        m = re.match(r"^(#{2,4})\s+(.*)$", linha)
+        if m:
+            titulo = re.sub(r"^\s*\d+[.)]\s*", "", m.group(2)).strip()
+            if titulo != m.group(2).strip():
+                cortes.append("número tirado do subtítulo: %s" % m.group(2).strip())
+            if SECOES_GENERICAS.match(titulo):
+                cortes.append("subtítulo genérico removido: %s" % titulo)
+                continue
+            linhas.append("%s %s" % (m.group(1), titulo))
+            continue
+        nova = linha
+        for rx in MULETAS:
+            def _tira(mm, _rx=rx):
+                cortes.append("muleta cortada: %s" % mm.group(0).strip())
+                return ""
+            nova = re.sub(r"(?i)(?<![\w])" + rx, lambda mm, _t=_tira: _t(mm) or "\x00", nova)
+        # Onde a muleta abria a frase, a frase recomeça em maiúscula. Só ali:
+        # mexer em toda letra depois de ponto estragaria "et al. relataram".
+        nova = re.sub(r"(^|[.!?]\s+)\x00([a-zà-ú])", lambda mm: mm.group(1) + mm.group(2).upper(), nova)
+        nova = nova.replace("\x00", "")
+        nova = re.sub(r",\s*([,.;])", r"\1", nova)
+        linhas.append(nova)
+    texto = "\n".join(linhas)
+    # Fecho moral: só no último parágrafo de texto, e só frase SEM citação.
+    pars = re.split(r"(\n\s*\n)", texto)
+    for i in range(len(pars) - 1, -1, -1):
+        bloco = pars[i].strip()
+        if not bloco or bloco.startswith("#") or re.match(r"^\s*\n", pars[i]):
+            continue
+        frases = re.split(r"(?<=[.!?])\s+", bloco)
+        ficam = []
+        for f in frases:
+            if FECHO_MORAL.search(f) and not re.search(r"\[\d{1,3}\]", f):
+                cortes.append("fecho moral cortado: %s" % f[:120])
+            else:
+                ficam.append(f)
+        pars[i] = " ".join(ficam)
+        break
+    texto = "".join(pars)
+    texto = re.sub(r"\n{3,}", "\n\n", texto).strip()
+    return texto, cortes
+
+
+# ══════════════════════════════════════════════════════════════════════
+# ASSINATURA, DATA DE REVISÃO E CORREÇÕES DATADAS          (13/12/2026)
+# ══════════════════════════════════════════════════════════════════════
+#   Ordem 5. Todo artigo sai assinado "Redação Soul", com a data da
+#   revisão. Correção feita depois de publicado entra com a data dela,
+#   no fim, em vez de reescrever o texto em silêncio.
+def assinatura(md: str, correcoes: list | None = None,
+               revisado_em: datetime.date | None = None) -> str:
+    dia = (revisado_em or datetime.date.today()).strftime("%d/%m/%Y")
+    texto = (md or "").rstrip() + "\n\n*Redação Soul · revisado em %s*" % dia
+    itens = []
+    for c in correcoes or []:
+        if isinstance(c, dict) and c.get("texto"):
+            itens.append("- %s: %s" % (c.get("data") or dia, str(c["texto"]).strip()))
+    if itens:
+        texto += "\n\n## Correções\n\n" + "\n".join(itens)
+    return texto
+
+
+def nova_correcao(texto: str, dia: datetime.date | None = None) -> dict:
+    return {"data": (dia or datetime.date.today()).strftime("%d/%m/%Y"), "texto": str(texto).strip()}

@@ -441,6 +441,143 @@ def limite_palavras(fatos: list[dict]) -> int:
     return min(TETO_PALAVRAS, fortes * 70 + (len(fatos) - fortes) * 35)
 
 
+# ══════════════════════════════════════════════════════════════════════
+# O ESPELHO VEM ANTES DO TEXTO                              (13/12/2026)
+# ══════════════════════════════════════════════════════════════════════
+#
+#   Ordem 3 da análise do redator Soul. O redator recebia trinta fatos e
+#   decidia sozinho o que o texto ia defender, quantas seções abrir e
+#   como fechar. Daí vinham as seções genéricas numeradas e o fecho
+#   moral: sem plano, ele preenche um molde.
+#
+#   Agora uma chamada curta faz o plano (o "espelho") e o código confere:
+#   no máximo 3 blocos, cada bloco só com fatos que existem, e as
+#   afirmações proibidas que o código sabe de antemão. O redator recebe
+#   o espelho + os fatos e não pode abrir seção fora dele.
+#
+#   Se o motor não devolver um espelho aproveitável, o código monta um
+#   simples, agrupando os fatos pela fonte. O artigo nunca para aqui.
+#
+#   Custo: é UMA chamada a mais ao motor por artigo (temperatura 0,
+#   resposta curta).
+MAX_BLOCOS_ESPELHO = 3
+
+SISTEMA_ESPELHO = """Você planeja um artigo do Projeto Soul ANTES de ele ser escrito. Não escreve o artigo.
+Use SOMENTE os FATOS recebidos (ids T1, T2...). Não traga nada de fora.
+- "pergunta_do_leitor": a dúvida real que um adulto leigo teria sobre o tema, em uma frase.
+- "abertura": uma cena ou dúvida concreta para abrir o texto. Só pode vir da pergunta do leitor ou de uma situação descrita nos FATOS. Nunca invente pessoa, nome, caso ou lugar.
+- "titulo_provisorio": até 70 caracteres, do tamanho da evidência. Se nenhum estudo for do Brasil, o título não fala do Brasil.
+- "tese": o que o texto pode afirmar com firmeza, em uma frase, sustentada pelos fatos.
+- "blocos": no máximo 3. Cada um com "titulo" (diz o assunto; sem número, sem 'Introdução' nem 'Conclusão'), "ideia" (uma frase) e "fatos" (lista de ids).
+- "fechamento": o que o leitor leva — o que se sabe, com que firmeza, e o que falta saber. Sem lição de moral, sem recomendação a médicos.
+- "permitidas": afirmações que os fatos sustentam, cada uma com os ids entre chaves.
+- "proibidas": afirmações que seriam tentadoras mas os fatos NÃO sustentam (generalizar população, país, causa, eficácia).
+- "limites": o que a evidência não cobre.
+Mantenha a população exatamente como está nos fatos (ex.: se o fato diz "amigos e família", não troque por "pacientes"; se diz "uso médico e recreativo", não corte um dos dois).
+Responda SOMENTE JSON: {"pergunta_do_leitor":"","abertura":"","titulo_provisorio":"","tese":"","blocos":[{"titulo":"","ideia":"","fatos":["T1"]}],"fechamento":"","permitidas":[],"proibidas":[],"limites":[]}"""
+
+# Proibições que o código conhece e não dependem do motor lembrar.
+PROIBIDAS_FIXAS = [
+    "Recomendar conduta a médicos, à comunidade médica ou ao sistema de saúde.",
+    "Dizer que uma RDC 'autoriza o uso'. A RDC define requisitos de fabricação, importação, "
+    "comercialização e prescrição.",
+    "Indicar dose ao leitor ou prometer cura.",
+    "Trocar ou estreitar a população dos fatos (ex.: 'amigos e família' virar 'pacientes').",
+]
+
+
+def _espelho_de_reserva(tema: str, fatos: list[dict]) -> dict:
+    """Plano mínimo feito pelo código: um bloco por fonte, as 3 com mais fatos."""
+    por_fonte: dict = {}
+    for f in fatos:
+        por_fonte.setdefault(f["fonte"], []).append(f["id"])
+    maiores = sorted(por_fonte.items(), key=lambda x: -len(x[1]))[:MAX_BLOCOS_ESPELHO]
+    return {"pergunta_do_leitor": tema, "abertura": tema, "titulo_provisorio": tema[:70],
+            "tese": "", "fechamento": "",
+            "blocos": [{"titulo": "", "ideia": "", "fatos": ids} for _, ids in maiores],
+            "permitidas": [], "proibidas": [], "limites": [], "origem": "codigo"}
+
+
+def validar_espelho(esp: Any, fatos: list[dict], tem_brasil: bool = True) -> dict:
+    """O código confere o plano: ids que existem, até 3 blocos, proibições fixas."""
+    validos = {f["id"] for f in fatos}
+    if not isinstance(esp, dict):
+        raise ValueError("espelho não é JSON de objeto")
+    blocos = []
+    for b in (esp.get("blocos") or [])[:MAX_BLOCOS_ESPELHO]:
+        if not isinstance(b, dict):
+            continue
+        ids = [str(i).strip().strip("{}") for i in (b.get("fatos") or [])]
+        ids = [("T" + i) if re.fullmatch(r"\d+", i) else i for i in ids]
+        ids = [i for i in ids if i in validos]
+        if not ids:
+            continue
+        titulo = re.sub(r"^\s*\d+[.)]\s*", "", str(b.get("titulo") or "")).strip()
+        blocos.append({"titulo": titulo[:90], "ideia": str(b.get("ideia") or "")[:300], "fatos": ids})
+    if not blocos:
+        raise ValueError("espelho sem nenhum bloco com fato válido")
+
+    def lista(chave):
+        return [str(x)[:300] for x in (esp.get(chave) or []) if str(x).strip()][:8]
+    proibidas = lista("proibidas") + PROIBIDAS_FIXAS
+    if not tem_brasil:
+        proibidas.append("Falar do Brasil como se os estudos fossem daqui: nenhum estudo usado é "
+                         "brasileiro. Diga de onde é cada dado.")
+    return {"pergunta_do_leitor": str(esp.get("pergunta_do_leitor") or "")[:300],
+            "abertura": str(esp.get("abertura") or "")[:400],
+            "titulo_provisorio": str(esp.get("titulo_provisorio") or "")[:80],
+            "tese": str(esp.get("tese") or "")[:400],
+            "blocos": blocos,
+            "fechamento": str(esp.get("fechamento") or "")[:400],
+            "permitidas": lista("permitidas"), "proibidas": proibidas,
+            "limites": lista("limites"), "origem": esp.get("origem") or "motor"}
+
+
+def espelho(tema: str, fatos: list[dict], fichas: list[dict] | None, llm: Callable,
+            tem_brasil: bool = True) -> dict:
+    fatos_enx = [{k: f[k] for k in ("id", "fonte", "tipo", "modelo", "texto")} for f in fatos]
+    fontes_txt = "\n".join("[%d] %s (%s) — %s" % (x["n"], x.get("titulo") or "", x.get("ano") or "s.d.",
+                                                  x.get("rotulo") or "") for x in (fichas or []))
+    pedido = ("TEMA: %s\n\nALGUM ESTUDO É DO BRASIL? %s\n\nFONTES:\n%s\n\nFATOS:\n%s"
+              % (tema, "sim" if tem_brasil else "NÃO — nenhum estudo é brasileiro",
+                 fontes_txt, json.dumps(fatos_enx, ensure_ascii=False, indent=1)))
+    try:
+        esp = validar_espelho(_json(_chamar(llm, SISTEMA_ESPELHO, pedido, 0.0)), fatos, tem_brasil)
+    except Exception as erro:
+        _diario("Espelho do artigo", "o motor não devolveu um plano aproveitável (%s); "
+                "usei um plano simples, um bloco por fonte" % str(erro)[:80], "aviso")
+        esp = validar_espelho(_espelho_de_reserva(tema, fatos), fatos, tem_brasil)
+        return esp
+    _diario("Espelho do artigo", "tese: %s · %d bloco(s)" % ((esp["tese"] or "—")[:120],
+                                                         len(esp["blocos"])), "ok")
+    return esp
+
+
+# ── EXEMPLOS DO FRED, QUANDO EXISTIREM ──────────────────── (13/12/2026)
+#   A análise pede usar o `system-prompt-redator-soul.md` e os exemplos
+#   bons e ruins como few-shot. Eles não estão no repositório. Quando o
+#   Fred puser os arquivos em soul_config/redator_soul/, eles entram:
+#     system-prompt-redator-soul.md  -> somado às regras do redator
+#     exemplo-bom*.md / exemplo-ruim*.md -> trechos de exemplo
+#   Sem a pasta, nada muda.
+PASTA_REDATOR = PASTA_CONFIG / "redator_soul"
+
+
+def _extra_do_fred() -> tuple[str, str]:
+    regras, exemplos = "", []
+    try:
+        arq = PASTA_REDATOR / "system-prompt-redator-soul.md"
+        if arq.exists():
+            regras = arq.read_text(encoding="utf-8")[:6000]
+        for tipo, rotulo in (("bom", "EXEMPLO BOM (imite o jeito, não o conteúdo)"),
+                             ("ruim", "EXEMPLO RUIM (não escreva assim)")):
+            for ex in sorted(PASTA_REDATOR.glob("exemplo-%s*.md" % tipo))[:2]:
+                exemplos.append("%s:\n%s" % (rotulo, ex.read_text(encoding="utf-8")[:2500]))
+    except Exception:
+        pass
+    return regras, "\n\n".join(exemplos)
+
+
 # ── 3. REDATOR ────────────────────────────────────────────────────────────
 SISTEMA_REDATOR = """Você é o redator do Projeto Soul, hub brasileiro de educação em cannabis medicinal. Escreve em português do Brasil, para um adulto interessado que não é especialista.
 
@@ -464,17 +601,26 @@ COMO CITAR
 COMO NÃO SOAR COMO MÁQUINA
 - Nunca repita a mesma estrutura de frase em sequência. Dois fatos com a forma "X teve mais chance de Y comparado ao placebo" viram um período só, ou o segundo é reescrito de outro jeito. Quatro frases iguais em fila é o defeito mais visível de texto automático.
 - Não termine todas as frases do parágrafo com a mesma citação: agrupe os fatos da mesma fonte num período mais longo e cite uma vez.
-- Abra com um parágrafo que diga por que o assunto importa para quem está lendo, sem citação e sem número.
+- Abra com a pergunta do leitor ou com a cena/dúvida do ESPELHO. A cena só pode vir dos FATOS ou da dúvida real do leitor: nunca invente pessoa, nome, caso ou lugar.
 - Escreva em voz ativa, com períodos de tamanhos diferentes. Explique o termo técnico na primeira vez que ele aparecer.
-- Feche dizendo o que se sabe, com que firmeza, e o que ainda não se sabe. Não feche com promessa.
+- Feche dizendo o que se sabe, com que firmeza, e o que ainda não se sabe. Não feche com promessa, nem com lição de moral ("cabe a cada um", "é fundamental que", "a sociedade precisa").
+- Não use as muletas "apesar disso", "é importante ressaltar", "vale destacar", "vale ressaltar", "nesse sentido", "diante disso".
+- Mantenha a população exatamente como está no fato: "amigos e família" não vira "pacientes"; "uso médico e recreativo" não perde um dos dois.
+- Nunca recomende conduta a médicos ou à comunidade médica. O único conselho permitido é ao leitor: conversar com um profissional de saúde.
 
 LIMITES QUE NÃO SE NEGOCIAM
 - Lei e norma: só as da BASE LEGAL enviada, com número e status exatos; a RDC nº 327/2019 só no passado, como revogada.
 - Nunca indique dose ao leitor, nunca prometa cura, nunca use superlativo sem fonte. Relatar a dose usada num estudo, citando o fato, é permitido; sugerir o que tomar, não.
 - Não escreva que a eficácia ou a segurança está comprovada, estabelecida ou confirmada.
 
+O ESPELHO MANDA NA ESTRUTURA
+- Você recebe um ESPELHO: pergunta do leitor, abertura, tese, até 3 blocos, fechamento, afirmações permitidas e proibidas, limites.
+- Escreva um "## " para cada bloco do espelho, na ordem, mais a seção de limites. NÃO abra nenhuma outra seção.
+- Nenhuma afirmação da lista "proibidas" pode aparecer, nem reescrita com outras palavras.
+
 FORMA
 - Markdown simples: ## e ### para títulos, parágrafos, listas com "- ". Sem H1, sem lista de referências.
+- Subtítulo diz o assunto. Nunca numere seção ("## 1. ...") e nunca use "Introdução", "Conclusão" ou "Considerações finais" como subtítulo.
 - Inclua obrigatoriamente uma seção sobre os limites da evidência ("## Limitações das evidências" ou equivalente).
 - O LIMITE DE PALAVRAS é teto, não meta. Texto curto e firme é melhor que texto esticado.
 Responda SOMENTE JSON: {"titulo":"até 70 caracteres, fiel ao texto","markdown":"..."}"""
@@ -524,7 +670,7 @@ Responda SOMENTE JSON: {"titulo":"até 70 caracteres, fiel ao texto","markdown":
 #               sustenta achado nem número; serve para a prosa de
 #               ligação. Ver soul_saber.py.
 def redigir(tema, fatos, base_legal, glossario, llm,
-            fichas=None, fundo=None, correcoes=None) -> dict:
+            fichas=None, fundo=None, correcoes=None, espelho=None) -> dict:
     limite = limite_palavras(fatos)
     normas = [{k: n[k] for k in ("nome", "status", "vigencia", "o_que_cobre", "pontos_chave")}
               for n in base_legal["normas"]]
@@ -567,11 +713,20 @@ def redigir(tema, fatos, base_legal, glossario, llm,
             "tire dele número, achado, eficácia nem segurança — isso só vem dos FATOS.\n\n"
             + "\n\n".join(blocos))
 
+    if espelho:
+        partes.append("ESPELHO (obrigatório — a estrutura do texto é esta):\n"
+                      + json.dumps({k: v for k, v in espelho.items() if k != "origem"},
+                                   ensure_ascii=False, indent=1))
+    regras_fred, exemplos_fred = _extra_do_fred()
+    if exemplos_fred:
+        partes.append(exemplos_fred)
+
     pedido = "\n\n".join(partes)
     if correcoes:
         pedido += ("\n\nA VERSÃO ANTERIOR FOI REPROVADA. Corrija TODOS os erros abaixo "
                    "(sem fato que sustente, apague a frase):\n" + "\n".join("- " + c for c in correcoes))
-    art = _json(_chamar(llm, SISTEMA_REDATOR, pedido, 0.3))
+    sistema = SISTEMA_REDATOR + (("\n\nREGRAS DO FRED:\n" + regras_fred) if regras_fred else "")
+    art = _json(_chamar(llm, sistema, pedido, 0.3))
     art["markdown"] = _consertar_citacoes(str(art.get("markdown") or ""), fatos)
     art["limite_palavras"] = limite
     return art
@@ -671,8 +826,86 @@ def _normas(texto: str, base_legal: dict) -> tuple[list, list]:
     return conhecidas, desconhecidas
 
 
-def auditar_codigo(art: dict, fatos: list[dict], base_legal: dict, glossario: dict) -> dict:
+# ── POPULAÇÃO E SUSTENTAÇÃO, FRASE A FRASE ─────────────── (13/12/2026)
+#
+#   Ordem 4 da análise. Dois erros que o auditor de IA às vezes via e às
+#   vezes não, e que por isso nunca bloqueavam:
+#
+#   POPULAÇÃO TROCADA. O fato diz "obtinham cannabis com amigos e
+#   família" e a frase diz "pacientes obtinham". Ou o fato diz "uso
+#   médico e recreativo" e a frase fica só com "uso medicinal". O código
+#   compara o vocabulário de população da frase com o do fato citado
+#   (em português e no trecho em inglês).
+#
+#   CITAÇÃO QUE NÃO SUSTENTA. A frase cita {T5}, mas não divide com o T5
+#   nenhuma palavra de conteúdo. É citação decorativa: o leitor confere a
+#   fonte e não acha o que leu. Régua frouxa de propósito (basta UMA
+#   palavra em comum) para só pegar o caso claro.
+POPULACOES = {
+    "idosos": r"\bidos[oa]s?\b|older adults?|elderly|\baged\b|geriatr",
+    "criancas": r"crianc|\bchild|pediatr|paediatr|infan",
+    "adolescentes": r"adolescen|\bteen|\byouth|\bjovens\b",
+    "gestantes": r"gestant|gravid|pregnan",
+    "mulheres": r"\bmulher|\bwomen\b|\bfemale",
+    "homens": r"\bhomens\b|\bmen\b|\bmale\b",
+    "pacientes": r"\bpacientes?\b|\bpatients?\b",
+    "estudantes": r"estudant|\bstudents?\b|universit",
+    "amigos e familia": r"amigos e famil|amigos ou famil|friends and family|friends or family|family and friends",
+    "veteranos": r"veteran|militar",
+    "animais": r"camundong|\bratos?\b|\bmice\b|\brats?\b|roedor|\banimais\b|\banimals?\b",
+}
+USO_MEDICO = re.compile(r"uso medic|uso medicinal|medical use|medicinal use|medical cannabis|medical purposes|fins medic|fins terapeut")
+USO_RECREATIVO = re.compile(r"recreativ|recreational|adult.use|uso adulto|nao medic|non.medical")
+_VAZIAS = set("""
+estudo estudos pesquisa pesquisas resultado resultados participante participantes
+cannabis canabis maconha artigo dados analise analisou avaliou avaliaram mostrou
+mostraram encontrou indicou relatou relataram segundo sobre entre outros outras
+maior menor mais menos cerca ainda tambem quando porque assim forma parte grupo
+grupos pessoas foram eram seria podem pode tinham tinha tiveram durante apenas
+""".split())
+
+
+def _pops(texto: str) -> set[str]:
+    t = normalizar(texto)
+    return {k for k, rx in POPULACOES.items() if re.search(rx, t)}
+
+
+def _palavras_de_conteudo(texto: str) -> set[str]:
+    return {p[:5] for p in re.findall(r"[a-z]{5,}", normalizar(texto)) if p not in _VAZIAS}
+
+
+def conferir_frase(fr: str, citados: list[dict]) -> list[tuple[str, str]]:
+    """Erros de população e de sustentação numa frase citada."""
+    if not citados:
+        return []
+    achados = []
+    sem = normalizar(CITACAO.sub(" ", re.sub(r"\[\d{1,3}\]", " ", fr)))
+    fato_txt = " ".join(normalizar(c.get("texto", "")) + " " + normalizar(c.get("trecho_literal", ""))
+                        for c in citados)
+    p_frase, p_fato = _pops(sem), _pops(fato_txt)
+    if p_frase and p_fato and not (p_frase & p_fato):
+        achados.append(("populacao trocada",
+                        "A frase fala de %s, mas o fato citado fala de %s — «%s»"
+                        % (", ".join(sorted(p_frase)), ", ".join(sorted(p_fato)), fr[:160])))
+    if USO_MEDICO.search(fato_txt) and USO_RECREATIVO.search(fato_txt):
+        med, rec = bool(USO_MEDICO.search(sem)), bool(USO_RECREATIVO.search(sem))
+        if med != rec:
+            achados.append(("populacao trocada",
+                            "O fato fala de uso médico E recreativo; a frase ficou só com %s — «%s»"
+                            % ("o médico" if med else "o recreativo", fr[:160])))
+    if not (_palavras_de_conteudo(sem) & _palavras_de_conteudo(
+            " ".join(c.get("texto", "") for c in citados))):
+        achados.append(("citacao nao sustenta",
+                        "A frase não tem nenhuma palavra em comum com o fato que cita — "
+                        "a citação não sustenta o que foi escrito — «%s»" % fr[:160]))
+    return achados
+
+
+def auditar_codigo(art: dict, fatos: list[dict], base_legal: dict, glossario: dict,
+                   contexto: dict | None = None) -> dict:
     crit, avis = [], []
+    regras: list[tuple[str, str]] = []      # (regra, trecho) que bloqueiam — ordem 4
+    contexto = contexto or {}
     md = art.get("markdown", "")
     por_id = {f["id"]: f for f in fatos}
     # ── O TÍTULO DA SEÇÃO NÃO PRECISA SER EXATO ──────── (01/12/2026)
@@ -745,6 +978,9 @@ def auditar_codigo(art: dict, fatos: list[dict], base_legal: dict, glossario: di
             fora = sorted(x for x in nums - ok if not (1900 <= x <= 2100))
             if fora:
                 crit.append("Número(s) %s não estão nos fatos citados: «%s»" % (fora, fr[:140]))
+        for _regra, _texto in conferir_frase(fr, [por_id[i] for i in ids if i in por_id]):
+            crit.append(_texto)
+            regras.append((_regra, _texto))
         modelos = {por_id[i].get("modelo") for i in ids if i in por_id}
         if modelos and modelos <= {"animal", "in_vitro"} and not ANIMAL.search(sem):
             crit.append("Estudo em animal/laboratório escrito como se fosse em pessoas: «%s»" % fr[:140])
@@ -774,12 +1010,37 @@ def auditar_codigo(art: dict, fatos: list[dict], base_legal: dict, glossario: di
     titulo = art.get("titulo", "")
     if not titulo or len(titulo) > 80:
         crit.append("Título ausente ou com mais de 80 caracteres.")
+    # ── O ESSENCIAL BLOQUEIA (ordem 4) ─────────────────── (13/12/2026)
+    #   Norma imprecisa, recomendação sem fonte, via de uso sem país e
+    #   título maior que a evidência. Regras compartilhadas com o
+    #   soul_auditor -- ver O QUE BLOQUEIA SEMPRE, lá.
+    try:
+        import soul_auditor as _aud
+        for _regra, _texto in _aud.essenciais(titulo, md, bool(contexto.get("tem_brasil", True))):
+            crit.append(_texto)
+            regras.append((_regra, _texto))
+    except ImportError:
+        pass
+    # ── SEÇÃO FORA DO ESPELHO (ordem 3) ────────────────── (13/12/2026)
+    #   Os blocos do espelho, mais a seção de limites e, no máximo, uma de
+    #   fechamento. Contar é mais firme que comparar títulos, que o redator
+    #   pode reescrever com outras palavras.
+    esp = contexto.get("espelho") or {}
+    if esp.get("blocos"):
+        secoes = re.findall(r"^##\s+.+$", md, re.M)
+        teto = len(esp["blocos"]) + 2
+        if len(secoes) > teto:
+            _t = ("O texto abriu %d seções; o espelho prevê %d blocos (mais limites e "
+                  "fechamento = %d). Junte ou corte as seções que não estão no espelho."
+                  % (len(secoes), len(esp["blocos"]), teto))
+            crit.append(_t)
+            regras.append(("secao fora do espelho", _t))
     vistos, unicos = set(), []
     for c in crit:
         if c not in vistos:
             vistos.add(c)
             unicos.append(c)
-    return {"criticos": unicos, "avisos": avis, "palavras": pal}
+    return {"criticos": unicos, "avisos": avis, "palavras": pal, "regras": regras}
 
 
 SISTEMA_AUDITOR = """Você é auditor científico. Sem criatividade.
@@ -818,7 +1079,8 @@ def auditar_ia(art: dict, fatos: list[dict], llm: Callable) -> dict:
         return {"criticos": ["O auditor de IA não respondeu em JSON: revisão humana obrigatória."], "avisos": []}
     graves = {"nao_sustentada", "contradicao_numerica", "traducao_literal", "sigla_errada",
               "aplicacao_inventada", "titulo_infiel"}
-    return {"criticos": ["[%s] %s — «%s»" % (p.get("tipo"), p.get("explicacao", ""), str(p.get("frase", ""))[:140])
+    return {"problemas": [p for p in probs if isinstance(p, dict) and p.get("tipo") in graves],
+            "criticos": ["[%s] %s — «%s»" % (p.get("tipo"), p.get("explicacao", ""), str(p.get("frase", ""))[:140])
                          for p in probs if p.get("tipo") in graves],
             "avisos": ["[%s] %s" % (p.get("tipo"), p.get("explicacao", "")) for p in probs if p.get("tipo") not in graves]}
 
@@ -859,6 +1121,11 @@ def relatorio_html(rel: dict) -> str:
     # o redator não atendeu (juízo, pode ser falso positivo). Juntar as
     # duas numa lista só fazia um falso positivo parecer erro de fato.
     itens = "".join("<li>%s</li>" % _html.escape(c) for c in rel["criticos"])
+    for a in (rel.get("apontamentos") or []):
+        if a.get("decisao") == "recusado":
+            itens += ("<li><em>apontamento recusado (%s):</em> %s — «%s»</li>"
+                      % (_html.escape(a.get("motivo", "")), _html.escape(a.get("regra", "")),
+                         _html.escape(a.get("trecho", "")[:140])))
     for p in (rel.get("pendencias_ia") or []):
         itens += ("<li><em>apontamento do auditor de IA, confira antes de aceitar:</em> %s</li>"
                   % _html.escape(p))
@@ -868,8 +1135,47 @@ def relatorio_html(rel: dict) -> str:
 
 
 # ── FLUXO COMPLETO ────────────────────────────────────────────────────────
+# ── APONTAMENTO ACEITO OU RECUSADO, COM O TRECHO ─────── (13/12/2026)
+#
+#   Ordem 4. O auditor de IA continua sendo opinião, mas opinião sobre o
+#   ESSENCIAL (frase que a fonte não sustenta, sigla/norma errada, título
+#   maior que o texto) passa a bloquear -- desde que a frase apontada
+#   exista mesmo no texto. Apontamento sobre frase que não está no texto
+#   é recusado, com o motivo escrito: é o auditor alucinando.
+#
+#   Tudo vai para o relatório como lista: regra, trecho, decisão, motivo.
+#   Assim o Fred vê o que travou e o que foi descartado, e por quê.
+ESSENCIAIS_IA = {"nao_sustentada", "sigla_errada", "titulo_infiel"}
+
+
+def classificar_apontamentos(ia_probs: list[dict], md: str) -> tuple[list, list, list]:
+    """(aceitos_que_bloqueiam, pendencias_que_aconselham, registro)."""
+    corpo = normalizar(CITACAO.sub(" ", md or ""))
+    aceitos, pendencias, registro = [], [], []
+    for p in ia_probs or []:
+        if not isinstance(p, dict):
+            continue
+        tipo, frase = str(p.get("tipo") or ""), str(p.get("frase") or "")
+        texto = "[%s] %s — «%s»" % (tipo, p.get("explicacao", ""), frase[:140])
+        alvo = normalizar(CITACAO.sub(" ", frase)).strip(" .")
+        if not alvo or alvo[:60] not in corpo:
+            registro.append({"origem": "auditor de IA", "regra": tipo, "trecho": frase[:200],
+                             "decisao": "recusado",
+                             "motivo": "a frase apontada não está no texto"})
+            continue
+        if tipo in ESSENCIAIS_IA:
+            aceitos.append(texto)
+            registro.append({"origem": "auditor de IA", "regra": tipo, "trecho": frase[:200],
+                             "decisao": "aceito", "motivo": str(p.get("explicacao", ""))[:200]})
+        else:
+            pendencias.append(texto)
+            registro.append({"origem": "auditor de IA", "regra": tipo, "trecho": frase[:200],
+                             "decisao": "aviso", "motivo": str(p.get("explicacao", ""))[:200]})
+    return aceitos, pendencias, registro
+
+
 def gerar(tema: str, fontes: list[dict], llm: Callable,
-          eixo: str = "clinico") -> dict:
+          eixo: str = "clinico", tem_brasil: bool | None = None) -> dict:
     """Devolve {"titulo", "markdown" (com [n]), "aprovado", "relatorio"}.
     Levanta ValueError quando não há evidência suficiente: sem fonte, sem artigo.
 
@@ -933,13 +1239,28 @@ def gerar(tema: str, fontes: list[dict], llm: Callable,
         _diario("Banco de saber", "indisponível (%s) — sigo sem fundo"
                 % str(erro)[:80], "aviso")
 
+    # ── ESPELHO (ordem 3) ──────────────────────────────── (13/12/2026)
+    if tem_brasil is None:
+        try:
+            import soul_auditor as _aud
+            tem_brasil = _aud.fontes_tem_brasil(fontes)
+        except ImportError:
+            tem_brasil = True
+    esp = espelho(tema, fatos, fichas, llm, bool(tem_brasil))
+    contexto = {"tem_brasil": bool(tem_brasil), "espelho": esp}
+
     correcoes, tentativas = None, 0
+    historico: list[dict] = []          # apontamentos de todas as tentativas
     while True:
         tentativas += 1
         art = redigir(tema, fatos, base_legal, glossario, llm,
-                      fichas, fundo, correcoes)
-        aud = auditar_codigo(art, fatos, base_legal, glossario)
+                      fichas, fundo, correcoes, esp)
+        aud = auditar_codigo(art, fatos, base_legal, glossario, contexto)
         ia = auditar_ia(art, fatos, llm)
+        ia_aceitos, ia_pendencias, registro_ia = classificar_apontamentos(
+            ia.get("problemas", []), art.get("markdown", ""))
+        if "problemas" not in ia:          # auditor de IA quebrou: segue como antes
+            ia_pendencias = ia["criticos"]
         # ══════════════════════════════════════════════════════════════
         # REGRA BLOQUEIA; OPINIÃO ACONSELHA                (01/12/2026)
         # ══════════════════════════════════════════════════════════════
@@ -972,8 +1293,14 @@ def gerar(tema: str, fontes: list[dict], llm: Callable,
         #   Nada fica escondido: o que o auditor de IA disse e não foi
         #   atendido vai no relatório, com o rótulo, e aparece no
         #   rascunho. Quem decide publicar é uma pessoa.
-        criticos = aud["criticos"]
-        pendencias_ia = ia["criticos"]
+        # (13/12) Ordem 4: o essencial apontado pela IA, com a frase
+        # existindo no texto, também bloqueia. O resto segue como conselho.
+        criticos = aud["criticos"] + ia_aceitos
+        pendencias_ia = ia_pendencias
+        apontamentos = ([{"origem": "regra", "regra": r, "trecho": t, "decisao": "aceito",
+                          "motivo": "regra conferida pelo código"} for r, t in aud.get("regras", [])]
+                        + registro_ia)
+        historico += [dict(a, tentativa=tentativas) for a in apontamentos]
         avisos = aud["avisos"] + ia["avisos"]
         _diario("Auditor (tentativa %d)" % tentativas,
                 "%d erro(s) de regra, %d apontamento(s) do auditor de IA"
@@ -983,10 +1310,16 @@ def gerar(tema: str, fontes: list[dict], llm: Callable,
             break
         # O redator tenta atender os dois na próxima volta.
         correcoes = criticos + pendencias_ia
+    for a in apontamentos[:8]:
+        _diario("Apontamento %s" % a["decisao"],
+                "%s (%s): %s" % (a["regra"], a["origem"], a["trecho"][:140]),
+                {"aceito": "erro", "recusado": "nota"}.get(a["decisao"], "aviso"))
     rel = {"versao": VERSAO, "eixo": normalizar(eixo).strip() or "clinico",
            "minimo_resultados": minimo_de_resultados(eixo),
            "fatos": fatos, "descartados": descartados, "criticos": criticos,
-           "pendencias_ia": pendencias_ia,
+           "pendencias_ia": pendencias_ia, "apontamentos": apontamentos,
+           "apontamentos_historico": historico,
+           "espelho": esp,
            "avisos": avisos, "tentativas": tentativas, "palavras": aud["palavras"],
            "limite_palavras": art.get("limite_palavras"),
            "fichas": fichas, "fontes_fortes": len(fortes),

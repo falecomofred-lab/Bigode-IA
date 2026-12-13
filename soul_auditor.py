@@ -104,6 +104,129 @@ def _simples(texto: Any) -> str:
     return re.sub(r"\s+", " ", t.lower()).strip()
 
 
+# ══════════════════════════════════════════════════════════════════════
+# O QUE BLOQUEIA SEMPRE                                     (13/12/2026)
+# ══════════════════════════════════════════════════════════════════════
+#
+#   A análise do redator Soul (ordem 4) pediu um auditor que BLOQUEIE o
+#   essencial, e não só aconselhe. Estas regras só olham o texto, então
+#   servem aos dois conferidores: o `soul_antialucinacao.auditar_codigo`
+#   (rascunho com {T3}) e o `auditar` deste arquivo (artigo final com
+#   [3]). Uma regra só, escrita uma vez, para os dois não divergirem.
+#
+#   Cada achado volta como (regra, trecho), porque o relatório precisa
+#   mostrar o trecho que motivou a decisão.
+_CITA = re.compile(r"\[\d{1,3}\]|\{[A-Za-z0-9_,\s]+\}")
+
+# A RDC define requisitos (fabricação, importação, comercialização,
+# prescrição). Ela não "autoriza o uso" de nada, e escrever isso é o erro
+# jurídico mais comum em texto de cannabis no Brasil.
+_NORMA_AUTORIZA = re.compile(
+    r"\b(rdc|resolucao|anvisa|portaria|norma|regra)\b(?:[^.]|\.(?=\d)){0,120}?"
+    r"\b(autoriz\w*|liber\w*|legaliz\w*|permit\w*|aprov\w*)\s+(o\s+|a\s+)?"
+    r"(uso|consumo|plantio|cultivo caseiro|autocultivo)\b"
+    r"|\b(uso|consumo)\s+(medicinal\s+|recreativo\s+)?(da\s+cannabis\s+|de\s+cannabis\s+|da\s+maconha\s+)?"
+    r"(foi\s+|esta\s+|e\s+)?(liberad\w*|legalizad\w*|autorizad\w*)\b(?:[^.]|\.(?=\d)){0,60}\b(rdc|anvisa|resolucao)\b")
+
+# Recomendação de conduta. O Soul é educação: não orienta médico nem
+# prescreve. A chamada ao leitor para procurar um profissional é a
+# exceção, e é obrigatória.
+_RECOMENDA = re.compile(
+    r"\b(recomenda-se|recomendamos|e recomendad[oa]|e recomendavel|sugere-se|sugerimos"
+    r"|deve(m)?\s+(ser\s+)?(prescrit\w*|indicad\w*|usad\w*|adotad\w*|considerad\w*|incluid\w*|ofereci\w*)"
+    r"|deveria(m)?\s+(prescrever|considerar|adotar|indicar|usar|oferecer))\b")
+_RECOMENDA_A_MEDICOS = re.compile(
+    r"\b(comunidade medica|medicos|medicas|profissionais de saude|prescritores|clinicos|sistema de saude)\b"
+    r"[^.]{0,60}\b(deve|devem|deveria|deveriam|precisa|precisam|e preciso que|cabe a)\b")
+_CHAMADA_AO_LEITOR = re.compile(
+    r"\b(procure|converse|consulte|fale com|busque)\b[^.]{0,60}\b(medic\w*|profission\w*|especialista)"
+    r"|\borientacao (medica|profissional)|\bacompanhamento (medico|profissional)")
+
+# Via de administração que no Brasil não existe como produto regulado.
+# Ela pode aparecer — o estudo é de fora —, mas o parágrafo tem de dizer
+# onde, senão o leitor entende que é prática daqui.
+_VIA_DE_FORA = re.compile(
+    r"\b(fumad\w*|fumar|fumav\w*|fumando|baseados?|cigarros? de (maconha|cannabis)"
+    r"|vaporiz\w*|inalad\w*|inalac\w*|comestive\w*|edibles?|brownies?|gomas? de)\b")
+_CONTEXTO_PAIS = re.compile(
+    r"\b(brasil\w*|eua|estados unidos|norte-american\w*|canad\w*|europ\w*|exterior"
+    r"|outros paises|fora do brasil|reino unido|britanic\w*|israel\w*|holand\w*|alem\w*"
+    r"|australi\w*|uruguai\w*|mexic\w*|colombi\w*|portug\w*|espanh\w*|chin\w*|japon\w*"
+    r"|internacional\w*|paises onde|pais onde|no pais do estudo)\b")
+
+# Título que promete mais do que a evidência entrega.
+_TITULO_BRASIL = re.compile(r"\b(brasil\w*|no pais|nacional)\b")
+_TITULO_ABSOLUTO = re.compile(
+    r"\b(cura\w*|comprova\w*|prova que|provado|funciona|garant\w*|definitiv\w*|milagr\w*)\b")
+
+
+def _paragrafos(md: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n", md or "")
+            if p.strip() and not p.strip().startswith("#")]
+
+
+def _sentencas(paragrafo: str) -> list[str]:
+    prot = re.sub(r"(\d)\.(\d)", r"\1§\2", paragrafo)
+    prot = re.sub(r"\b(n|nº|Dr|Dra|et al|ex|p|vs)\.",
+                  lambda m: m.group(0).replace(".", "¤"), prot)
+    return [f.replace("§", ".").replace("¤", ".").strip()
+            for f in re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ“\"(])", prot) if f.strip()]
+
+
+def fontes_tem_brasil(fontes: list[dict[str, Any]] | None) -> bool:
+    """Alguma fonte de ESTUDO (norma não conta) foi feita no Brasil?"""
+    for f in fontes or []:
+        if not isinstance(f, dict) or f.get("vigencia") or f.get("fonte") == "ANVISA":
+            continue
+        t = _simples(" ".join(str(f.get(k) or "") for k in ("titulo", "resumo", "periodico")))
+        if re.search(r"\b(brazil\w*|brasil\w*)\b", t):
+            return True
+    return False
+
+
+def essenciais(titulo: str, md: str, tem_brasil: bool) -> list[tuple[str, str]]:
+    """Os erros que nenhuma revisão humana deveria precisar pegar.
+    Devolve [(regra, trecho)]. Lista vazia = nada encontrado."""
+    achados: list[tuple[str, str]] = []
+    tit = _simples(titulo)
+    if tit and _TITULO_BRASIL.search(tit) and not tem_brasil:
+        achados.append(("titulo maior que a evidencia",
+                        "O título fala do Brasil, mas nenhum estudo usado foi feito no "
+                        "Brasil. Reescreva o título no tamanho da evidência (ex.: 'o que "
+                        "estudos de fora mostram') — «%s»" % titulo[:120]))
+    if tit and _TITULO_ABSOLUTO.search(tit):
+        achados.append(("titulo maior que a evidencia",
+                        "O título promete cura, prova ou garantia — «%s»" % titulo[:120]))
+    for par in _paragrafos(md):
+        par_s = _simples(_CITA.sub(" ", par))
+        contexto_no_paragrafo = bool(_CONTEXTO_PAIS.search(par_s))
+        for fr in _sentencas(par):
+            s = _simples(_CITA.sub(" ", fr))
+            citada = bool(_CITA.search(fr))
+            if _NORMA_AUTORIZA.search(s):
+                achados.append(("norma imprecisa",
+                                "A norma foi descrita como se autorizasse o uso. A RDC define "
+                                "requisitos de fabricação, importação, comercialização e "
+                                "prescrição — «%s»" % fr[:160]))
+            if _RECOMENDA_A_MEDICOS.search(s):
+                achados.append(("recomendacao sem fonte",
+                                "Recomendação dirigida a médicos ou à comunidade médica. O Soul "
+                                "informa, não orienta conduta — «%s»" % fr[:160]))
+            elif _RECOMENDA.search(s) and not citada and not _CHAMADA_AO_LEITOR.search(s):
+                achados.append(("recomendacao sem fonte",
+                                "Recomendação sem fonte que a sustente — «%s»" % fr[:160]))
+            if _VIA_DE_FORA.search(s) and not contexto_no_paragrafo:
+                achados.append(("via de administracao sem contexto",
+                                "Via de uso que não existe como produto regulado no Brasil, sem "
+                                "dizer de que país é o dado — «%s»" % fr[:160]))
+    vistos, unicos = set(), []
+    for a in achados:
+        if a not in vistos:
+            vistos.add(a)
+            unicos.append(a)
+    return unicos
+
+
 def _texto_das_fontes(fontes: list[dict[str, Any]]) -> str:
     """Tudo o que as fontes dizem, num bloco só, normalizado."""
     pedacos = []
@@ -221,7 +344,9 @@ def auditar(artigo: dict[str, Any],
                 "(a regulamentação genérica da ANVISA e o estudo genérico do "
                 "SciELO). Nenhuma fonte foi encontrada sobre o tema de fato — "
                 "sem matéria-prima, o texto é invenção." % genericas)
-        elif uteis < 3:
+        # (13/12) Com o teto editorial de 2 a 4 fontes, 2 estudos citados
+        # é o normal, não "pouca base". O aviso fica para 1 só.
+        elif uteis < 2:
             avisos.append(
                 "Só %d fonte(s) específica(s) do tema (as demais são de "
                 "preenchimento). Pouca base para um artigo." % uteis)
@@ -387,6 +512,14 @@ def auditar(artigo: dict[str, Any],
                 "%s. Num texto que diz 'fontes verificadas', isso derruba a "
                 "credibilidade com médico prescritor."
                 % (len(fracas), "; ".join(fracas[:4])))
+
+        # ── 10. O ESSENCIAL BLOQUEIA ─────────────────── (13/12/2026)
+        #   Ver O QUE BLOQUEIA SEMPRE, acima.
+        _corpo_md = re.split(r"(?im)^\s*#{1,6}\s*(refer[eê]ncias?\s+verificadas?|fontes\s+consultadas)\s*$",
+                             md)[0]
+        for _regra, _texto in essenciais(str(artigo.get("titulo") or ""), _corpo_md,
+                                         fontes_tem_brasil(fontes)):
+            bloqueios.append(_texto)
 
         veredito = ("BLOQUEADO" if bloqueios
                     else "CORRIGIR" if avisos else "APROVADO")

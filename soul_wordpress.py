@@ -1209,6 +1209,7 @@ def coletar_fontes(consulta: str, urls: list[str] | None = None,
     fontes = []
     # A consulta do PubMed vai em inglês. Ver O PUBMED NÃO LÊ PORTUGUÊS.
     consulta_en = _consulta_cientifica(consulta, llm)
+    _CONSULTA_EN_POR_TEMA[_sem_acento(consulta).strip()] = consulta_en
     if consulta_en != consulta:
         try:
             import soul_diario
@@ -1459,6 +1460,61 @@ def _sources_prompt(fontes: list[dict[str, Any]]) -> str:
                       ensure_ascii=False, indent=2)
 
 
+def _so_citadas(md: str, fontes: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
+    """(markdown renumerado, só as fontes citadas, na ordem em que aparecem)."""
+    ordem: list[int] = []
+    for x in re.findall(r"\[(\d{1,3})\]", md or ""):
+        n = int(x)
+        if 1 <= n <= len(fontes) and n not in ordem:
+            ordem.append(n)
+    alvo = _sem_acento(md)
+    for i, f in enumerate(fontes, 1):
+        if i in ordem or not (f in FONTES_JURIDICAS or f.get("fonte") == "ANVISA"):
+            continue
+        # Norma citada pelo número ("RDC nº 1.015/2026") sem o [n] ao lado.
+        num = re.search(r"\b(rdc|portaria|lei|decreto)\s*(?:n[ºo°.]*\s*)?(\d[\d.]*)",
+                        _sem_acento(f.get("titulo") or ""))
+        if num and re.search(r"\b%s\s*(?:n[ºo°.]*\s*)?%s\b" % (num.group(1), re.escape(num.group(2))), alvo):
+            ordem.append(i)
+    mapa = {velho: novo for novo, velho in enumerate(ordem, 1)}
+    md_novo = re.sub(r"\[(\d{1,3})\]",
+                     lambda m: "[%d]" % mapa[int(m.group(1))] if int(m.group(1)) in mapa else m.group(0),
+                     md or "")
+    return md_novo, [fontes[n - 1] for n in ordem]
+
+
+def _barrar_repetidas(fontes: list[dict[str, Any]], _dia) -> list[dict[str, Any]]:
+    """Tira as fontes já usadas em outro artigo. Recusa se sobrar menos de 2."""
+    try:
+        import soul_fontes_usadas as _fu
+        # A raiz onde os artigos são guardados; o livro-caixa mora junto.
+        _base = Path(str((_ler_config().get("pasta_saida") or DEFAULT_OUTPUT)))
+        fontes, _repetidas = _fu.filtrar(fontes, _base)
+        if _repetidas:
+            _dia.anotar("Fontes repetidas barradas",
+                        "%d já tinham sido usadas em outro artigo: %s"
+                        % (len(_repetidas), "; ".join(
+                            str(f.get("titulo") or "")[:48] for f in _repetidas[:4])),
+                        "aviso")
+        _uteis = len(fontes)
+        _dia.anotar("Fontes inéditas para este artigo", "%d" % _uteis,
+                    "ok" if _uteis >= 3 else "aviso")
+        if _uteis < 2:
+            _dia.anotar("Artigo recusado antes de escrever",
+                        "só %d fonte(s) inédita(s) — material insuficiente" % _uteis,
+                        "erro")
+            raise ValueError(
+                "Só sobrou(aram) %d fonte(s) inédita(s) para este tema — as "
+                "demais já foram usadas em artigos anteriores. Nenhum artigo "
+                "foi escrito.\n\nEscreva um tema mais específico, ou "
+                "acrescente URLs próprias no campo de fontes. Escrever com "
+                "menos de duas fontes novas é o que produziu os artigos que "
+                "tivemos de tirar do ar." % _uteis)
+    except ImportError:
+        pass
+    return fontes
+
+
 def _gerar_artigo_unico(tema: str, llm: Callable[[list[dict[str, str]]], str],
                         urls_fontes: list[str] | None = None,
                         obj_pronto: dict | None = None,
@@ -1512,33 +1568,10 @@ def _gerar_artigo_unico(tema: str, llm: Callable[[list[dict[str, str]]], str],
                     sorted({str(f.get("fonte") or "?") for f in fontes}))),
                 "ok" if len(fontes) >= 3 else "aviso")
 
-    try:
-        import soul_fontes_usadas as _fu
-        # A raiz onde os artigos são guardados; o livro-caixa mora junto.
-        _base = Path(str((_ler_config().get("pasta_saida") or DEFAULT_OUTPUT)))
-        fontes, _repetidas = _fu.filtrar(fontes, _base)
-        if _repetidas:
-            _dia.anotar("Fontes repetidas barradas",
-                        "%d já tinham sido usadas em outro artigo: %s"
-                        % (len(_repetidas), "; ".join(
-                            str(f.get("titulo") or "")[:48] for f in _repetidas[:4])),
-                        "aviso")
-        _uteis = len(fontes)
-        _dia.anotar("Fontes inéditas para este artigo", "%d" % _uteis,
-                    "ok" if _uteis >= 3 else "aviso")
-        if _uteis < 2:
-            _dia.anotar("Artigo recusado antes de escrever",
-                        "só %d fonte(s) inédita(s) — material insuficiente" % _uteis,
-                        "erro")
-            raise ValueError(
-                "Só sobrou(aram) %d fonte(s) inédita(s) para este tema — as "
-                "demais já foram usadas em artigos anteriores. Nenhum artigo "
-                "foi escrito.\n\nEscreva um tema mais específico, ou "
-                "acrescente URLs próprias no campo de fontes. Escrever com "
-                "menos de duas fontes novas é o que produziu os artigos que "
-                "tivemos de tirar do ar." % _uteis)
-    except ImportError:
-        pass
+    # (13/12) A trava foi para `_barrar_repetidas`. Quando as fontes já
+    # chegam prontas (caminho do redator), ela já rodou antes da numeração.
+    if not fontes_prontas:
+        fontes = _barrar_repetidas(fontes, _dia)
     refs = "\n".join("[%d] %s — %s (%s). %s" % (i, f["fonte"], f["titulo"], f.get("ano") or "s.d.", f["url"])
                      for i, f in enumerate(fontes, 1))
     # ── COMO O TEXTO TEM DE SOAR ─────────────────────────── (27/11/2026)
@@ -1638,7 +1671,8 @@ def _gerar_artigo_unico(tema: str, llm: Callable[[list[dict[str, str]]], str],
     slug = re.sub(r"[^a-z0-9-]+", "-", str(obj.get("slug") or title.lower()).encode("ascii", "ignore").decode()).strip("-")[:100]
     md = str(obj.get("article_markdown") or "").strip()
     _cortes_unico = []
-    md = _conferir_secao(md, fontes, _cortes_unico)   # anti-delirio tambem aqui
+    md = _conferir_secao(md, fontes, _cortes_unico,     # anti-delirio tambem aqui
+                         conferido_por_fato=bool(obj_pronto))
     if not title or not slug or not md:
         raise ValueError("O modelo deixou campos obrigatórios vazios; nenhuma alteração WordPress foi feita.")
     # (24/11) Titulo parecido demais com um ja publicado: pede so um titulo
@@ -1663,7 +1697,29 @@ def _gerar_artigo_unico(tema: str, llm: Callable[[list[dict[str, str]]], str],
     count = _word_count(md)
     if count < 150 or count > 9000:
         raise ValueError("O artigo tem %d palavras; deve ter no mínimo 150 palavras. Tente de novo." % count)
-    refs_used = {int(x) for x in re.findall(r"\[(\d{1,3})\]", md)}
+    # ── O RODAPÉ LISTA SÓ O QUE O TEXTO CITA ──────────────── (13/12/2026)
+    #
+    #   Ordem 1 da análise. O rodapé saía de TODAS as fontes recebidas:
+    #   um artigo que citava só [6] e a RDC mostrava 13 referências e
+    #   anunciava "13 fontes verificadas". O leitor que confere acha
+    #   estudos que o texto nunca usou -- e para de confiar no resto.
+    #
+    #   Agora as citadas são renumeradas 1, 2, 3 na ordem em que aparecem
+    #   no texto, o [n] do texto é trocado junto, e `artigo["fontes"]`
+    #   passa a ser só essa lista. Tudo o que lê `fontes` depois (rodapé,
+    #   cartões do designer, contagem, auditor, livro-caixa de fontes
+    #   usadas) passa a ver o mesmo número. Norma citada pelo nome, sem
+    #   [n], também entra. Índice que não existe fica como está, para o
+    #   auditor bloquear.
+    fontes_selecionadas = fontes
+    md, fontes = _so_citadas(md, fontes)
+    refs_used = set(range(1, len(fontes) + 1))
+    nao_citadas = [f for f in fontes_selecionadas if f not in fontes]
+    if nao_citadas:
+        _dia.anotar("Fontes fora do rodapé",
+                    "%d selecionada(s) e não citada(s) no texto: %s" % (
+                        len(nao_citadas), "; ".join(str(f.get("titulo") or "")[:48]
+                                                    for f in nao_citadas[:4])), "nota")
     tags = [str(x).strip()[:60] for x in (obj.get("tags") or []) if str(x).strip()][:12]
     slides = [str(x).strip()[:280] for x in (obj.get("slides") or []) if str(x).strip()]
     while len(slides) < 7:
@@ -1683,6 +1739,8 @@ def _gerar_artigo_unico(tema: str, llm: Callable[[list[dict[str, str]]], str],
     artigo = {"titulo": title, "slug": slug, "resumo": str(obj.get("excerpt") or "").strip()[:500],
               "markdown": markdown_with_refs, "html": _markdown_html(md) + refs_html,
               "palavras": count, "fontes": fontes, "fontes_usadas": sorted(refs_used),
+              "fontes_selecionadas": [{"titulo": f.get("titulo"), "url": f.get("url")}
+                                      for f in fontes_selecionadas],
               "tags": tags, "slides": slides, "legenda_instagram": caption,
               "resumo_whatsapp": whatsapp, "tema": tema, "cortes": _cortes_unico}
 
@@ -1716,6 +1774,17 @@ def _gerar_artigo_unico(tema: str, llm: Callable[[list[dict[str, str]]], str],
             "avisos": ["O auditor não pôde ser carregado (%s). Revise à mão."
                        % str(_e_aud)[:160]],
             "resumo": "auditor ausente"}
+
+    # ── ASSINATURA E DATA DE REVISÃO (ordem 5) ─────────────── (13/12/2026)
+    #   Entra DEPOIS do auditor: a data não é dado de fonte, e o conferidor
+    #   de números a acusaria como número órfão.
+    try:
+        import soul_variedade as _var
+        md_assinado = _var.assinatura(md, artigo.get("correcoes"))
+        artigo["markdown"] = md_assinado + markdown_with_refs[len(md):]
+        artigo["html"] = _markdown_html(md_assinado) + refs_html
+    except Exception:
+        pass
 
     # ── DIAGRAMAÇÃO EDITORIAL ──────────────────────────────── (04/10/2026)
     #
@@ -1910,7 +1979,19 @@ def _fonte_apoia(frase, fonte):
     return len(_palavras_chave(frase) & base) >= 2
 
 
-def _conferir_secao(texto, fontes, cortes):
+def _conferir_secao(texto, fontes, cortes, conferido_por_fato=False):
+    # ── O FILTRO CORTAVA FRASE CERTA ────────────────────── (13/12/2026)
+    #   Dois defeitos achados no teste das ordens da análise:
+    #   1. "RDC nº 1.015/2026" era cortada como "número sem fonte": a base
+    #      tirava o ponto de milhar (1015) e o texto não (1.015).
+    #   2. "Lojas legais foram a fonte de 31% [1]" era cortada como "fonte
+    #      não fala disso": a comparação é por palavra, e o resumo está em
+    #      inglês ("legal stores"). A frase vinha de um fato com trecho
+    #      literal conferido na fonte.
+    #   No caminho do redator antialucinação cada frase já foi conferida
+    #   contra o fato citado (trecho literal, números, população,
+    #   sustentação), então a checagem por palavra é desligada ali. No
+    #   gerador antigo ela continua.
     base = " ".join(str(f.get("resumo") or "") + " " + str(f.get("texto_completo") or "") + " " + str(f.get("titulo") or "") +
                     " " + str(f.get("ano") or "") for f in fontes)
     base_num = re.sub(r"(?<=\d)[.,](?=\d{3}\b)", "", base).replace(",", ".")
@@ -1932,11 +2013,11 @@ def _conferir_secao(texto, fontes, cortes):
             if PROMESSAS.search(sem_refs):
                 cortes.append("promessa/dose: " + fr.strip()[:160]); continue
             refs = [int(x) for x in re.findall(r"\[(\d{1,3})\]", fr) if 1 <= int(x) <= len(fontes)]
-            if refs and not any(_fonte_apoia(sem_refs, fontes[n - 1]) for n in refs):
+            if refs and not conferido_por_fato and not any(_fonte_apoia(sem_refs, fontes[n - 1]) for n in refs):
                 cortes.append("fonte citada nao fala disso: " + fr.strip()[:160]); continue
             inventado = False
             for m in NUMERO.finditer(sem_refs):
-                num = m.group(1).replace(",", ".")
+                num = re.sub(r"(?<=\d)[.,](?=\d{3}\b)", "", m.group(1)).replace(",", ".")
                 if len(num.replace(".", "")) < 2 and not m.group(2):
                     continue          # "3 fases", "2 tipos": numero pequeno de texto
                 if num not in base_num:
@@ -1983,6 +2064,147 @@ def _redes(tema, titulo, md, llm, regra_titulo):
         "Titulo sugerido na pauta: " + (titulo or tema))
     return _json_from_text(llm([{"role": "system", "content": LINHA_EDITORIAL},
                                 {"role": "user", "content": pedido}]))
+
+
+# ══════════════════════════════════════════════════════════════════════
+# COLETADAS, SELECIONADAS, CITADAS                          (13/12/2026)
+# ══════════════════════════════════════════════════════════════════════
+#
+#   Ordem 2 da análise do redator Soul. Até aqui toda fonte que a busca
+#   trazia ia para o extrator, e o rodapé mostrava todas ("13 fontes
+#   verificadas") mesmo quando o texto citava duas. Uma fonte fora do
+#   assunto no extrator vira fato fora do assunto no texto.
+#
+#   Agora são três listas, com nomes:
+#     coletadas    o que a busca trouxe (ou o Fred aprovou no passo 2)
+#     selecionadas as 2 a 4 melhores para ESTA pergunta — só elas vão
+#                  para o extrator
+#     citadas      as que o texto de fato cita — só elas vão no rodapé
+#
+#   A nota de cada fonte olha seis coisas, antes de qualquer extração:
+#     pergunta   quanto do assunto do tema a fonte cobre     (até 40)
+#     população  se o tema fala de um grupo, a fonte fala dele (barra)
+#     país       tema sobre o Brasil e estudo brasileiro      (+10)
+#     desfecho   se o tema fala de um desfecho, a fonte mede  (barra)
+#     desenho    a força do estudo, do soul_saber             (até 28)
+#     recência   até 5 anos +10, até 10 +6, até 20 +2
+#   Fonte que não responde à pergunta, de população diferente ou sem o
+#   desfecho do tema é descartada, e o motivo vai para o diário.
+#
+#   Link colado à mão pelo Fred entra sempre (é escolha dele) e conta no
+#   teto. Norma jurídica não conta no teto: só aparece no rodapé se o
+#   texto citar.
+TETO_FONTES = 4
+PISO_FONTES = 2
+# A consulta em inglês que a busca usou (o motor traduz o tema no passo 2).
+# A seleção reaproveita a tradução em vez de pedir outra ao motor.
+_CONSULTA_EN_POR_TEMA: dict[str, str] = {}
+
+_POP_TEMA = {
+    "idosos": (r"\bidos[oa]s?\b|terceira idade", r"older adult|elderly|\baged\b|geriatr|idos"),
+    "crianças": (r"crianc|infantil|pediatr", r"child|pediatr|paediatr|infant|crianc"),
+    "adolescentes": (r"adolescen|jovens", r"adolescen|teen|youth|young people|jovens"),
+    "gestantes": (r"gestant|gravid|gestacao", r"pregnan|gestant|prenatal"),
+    "mulheres": (r"\bmulher", r"\bwomen\b|female|mulher"),
+    "veteranos": (r"veteran|militar", r"veteran|military"),
+    "animais": (r"\banimais\b|\bcaes\b|\bgatos\b|\bpets?\b|veterinar", r"dog|cat|canine|feline|veterinar|animal"),
+}
+_DESFECHOS_EN = {
+    "pain", "chronic pain", "neuropathic", "neuropathic pain", "cancer pain", "sleep", "insomnia",
+    "nausea", "vomiting", "appetite", "epilepsy", "seizure", "seizures", "anxiety", "depression",
+    "spasticity", "migraine", "headache", "fibromyalgia", "cachexia", "psychosis", "PTSD",
+    "dependence", "withdrawal", "tinnitus", "agitation", "cognition", "memory",
+}
+
+
+def _conceitos_do_tema(tema: str) -> list[tuple[str, str]]:
+    """Os assuntos do tema, cada um com o nome em português e em inglês.
+
+    Só entra o que dá para procurar num resumo em inglês: o que a tabela
+    traduz e as palavras da consulta em inglês que a busca usou. Palavra
+    portuguesa sem tradução não entra, porque nunca casaria com um resumo
+    em inglês e descartaria a fonte certa."""
+    alvo = _sem_acento(tema)
+    usados, conceitos = set(), []
+    for pt in sorted(_PT_EN_BUSCA, key=len, reverse=True):
+        if re.search(r"\b%s\b" % re.escape(pt), alvo) and not any(pt in u for u in usados):
+            usados.add(pt)
+            conceitos.append((pt, _PT_EN_BUSCA[pt]))
+    en = _CONSULTA_EN_POR_TEMA.get(alvo.strip(), "")
+    ja = {c[1].lower() for c in conceitos}
+    for p in re.findall(r"[a-z][a-z-]{3,}", en.lower()):
+        if (p in ja or p in _RUIDO_BUSCA or _PALAVRAS_DE_CANNABIS.search(p)
+                or p in ("users", "study", "studies", "effects", "people", "brazil")):
+            continue
+        ja.add(p)
+        conceitos.append((p, p))
+    return conceitos
+
+
+def _cobre(texto: str, pt: str, en: str) -> bool:
+    return any(t[:5].lower() in texto for t in (pt, en) if t)
+
+
+def avaliar_fonte(tema: str, f: dict[str, Any], ano_atual: int | None = None) -> dict[str, Any]:
+    """Nota e motivo de UMA fonte para ESTA pergunta. Não chama a rede."""
+    import datetime as _dt
+    ano_atual = ano_atual or _dt.date.today().year
+    texto = _sem_acento(" ".join(str(f.get(k) or "") for k in ("titulo", "resumo", "periodico")))
+    tema_s = _sem_acento(tema)
+    conceitos = _conceitos_do_tema(tema)
+    cobertos = [c for c in conceitos if _cobre(texto, *c)]
+    pergunta = (len(cobertos) / len(conceitos)) if conceitos else 1.0
+    desfechos = [c for c in conceitos if c[1] in _DESFECHOS_EN]
+    motivo = ""
+    if conceitos and not cobertos:
+        motivo = "não trata do assunto do tema (%s)" % ", ".join(c[0] for c in conceitos[:4])
+    elif desfechos and not any(_cobre(texto, *c) for c in desfechos):
+        motivo = "não mede o desfecho do tema (%s)" % ", ".join(c[0] for c in desfechos)
+    pops = [k for k, (rx_t, _) in _POP_TEMA.items() if re.search(rx_t, tema_s)]
+    if not motivo and pops and not any(re.search(_POP_TEMA[k][1], texto) for k in pops):
+        motivo = "população diferente da pergunta (o tema fala de %s)" % ", ".join(pops)
+    quer_brasil = bool(re.search(r"\bbrasil\w*", tema_s))
+    e_brasil = bool(re.search(r"\b(brazil\w*|brasil\w*)\b", texto))
+    try:
+        import soul_saber as _sb
+        desenho, forca = _sb.classificar(f)
+        rotulo = _sb.ROTULO.get(desenho, desenho)
+    except Exception:
+        desenho, forca, rotulo = "outro", 0, "desenho não identificado"
+    try:
+        idade = ano_atual - int(str(f.get("ano") or "")[:4])
+    except ValueError:
+        idade = 99
+    recencia = 10 if idade <= 5 else 6 if idade <= 10 else 2 if idade <= 20 else 0
+    nota = round(pergunta * 40 + forca * 4 + recencia + (10 if (quer_brasil and e_brasil) else 0))
+    return {"titulo": str(f.get("titulo") or "")[:160], "ano": f.get("ano"), "nota": nota,
+            "pergunta": round(pergunta, 2), "desenho": rotulo, "forca": forca,
+            "recencia": recencia, "brasil": e_brasil, "motivo_descarte": motivo}
+
+
+def selecionar_fontes(tema: str, fontes: list[dict[str, Any]],
+                      teto: int = TETO_FONTES) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """(selecionadas, relatório). Normas passam direto e não contam no teto."""
+    normas = [f for f in fontes if f in FONTES_JURIDICAS or f.get("fonte") == "ANVISA"]
+    estudos = [f for f in fontes if f not in normas]
+    manuais = [f for f in estudos if f.get("manual")]
+    avaliadas = []
+    for f in estudos:
+        if f.get("manual"):
+            continue
+        av = avaliar_fonte(tema, f)
+        avaliadas.append((av, f))
+    aptas = sorted([x for x in avaliadas if not x[0]["motivo_descarte"]], key=lambda x: -x[0]["nota"])
+    vagas = max(0, teto - len(manuais))
+    escolhidas = manuais + [f for _, f in aptas[:vagas]]
+    descartes = [{"titulo": av["titulo"], "motivo": av["motivo_descarte"]}
+                 for av, _ in avaliadas if av["motivo_descarte"]]
+    descartes += [{"titulo": av["titulo"], "motivo": "ficou fora do teto de %d (nota %d)" % (teto, av["nota"])}
+                  for av, _ in aptas[vagas:]]
+    rel = {"coletadas": len(estudos), "selecionadas": len(escolhidas), "teto": teto,
+           "notas": [dict(av, selecionada=(f in escolhidas)) for av, f in avaliadas],
+           "descartes": descartes}
+    return escolhidas + normas, rel
 
 
 def gerar_artigo(tema: str, llm: Callable[[list[dict[str, str]]], str],
@@ -2050,15 +2272,56 @@ def gerar_artigo(tema: str, llm: Callable[[list[dict[str, str]]], str],
     #   todos os quatro pilares. Ver O RIGOR É POR PILAR no
     #   soul_antialucinacao.py. Uma linha, porque o dado já estava aqui.
     eixo = _eixo_do_tema(tema)
-    res = _sa.gerar(tema, fontes, llm, eixo)
+    try:
+        import soul_diario as _dia
+    except Exception:
+        class _dia:            # type: ignore
+            anotar = staticmethod(lambda *a, **k: None)
+    # A trava de fonte repetida vem ANTES da seleção e da numeração. Ela
+    # ficava dentro do `_gerar_artigo_unico`, depois de o redator já ter
+    # numerado as fontes: se uma caísse ali, todos os [n] seguintes
+    # passavam a apontar para a fonte errada.
+    fontes = _barrar_repetidas(fontes, _dia)
+    coletadas = list(fontes)
+    fontes, selecao = selecionar_fontes(tema, fontes)
+    _dia.anotar("Seleção editorial",
+                "%d coletada(s) → %d selecionada(s) (teto %d)"
+                % (selecao["coletadas"], selecao["selecionadas"], selecao["teto"]),
+                "ok" if selecao["selecionadas"] >= PISO_FONTES else "erro")
+    for d in selecao["descartes"][:10]:
+        _dia.anotar("Fonte descartada", "%s — %s" % (d["titulo"][:70], d["motivo"]), "nota")
+    if selecao["selecionadas"] < PISO_FONTES:
+        raise ValueError(
+            "Só %d estudo(s) responde(m) de fato a este tema depois da seleção editorial "
+            "(mínimo %d). Motivos dos descartes: %s. Tente o tema com outras palavras ou "
+            "cole os links dos estudos." % (selecao["selecionadas"], PISO_FONTES, "; ".join(
+                sorted({d["motivo"] for d in selecao["descartes"]})[:3]) or "nenhum"))
+    try:
+        import soul_auditor as _aud
+        tem_brasil = _aud.fontes_tem_brasil(fontes)
+    except ImportError:
+        tem_brasil = True
+    res = _sa.gerar(tema, fontes, llm, eixo, tem_brasil)
     md = res["markdown"]
+    # ── PASSE DE VOZ (ordem 5) ───────────────────────────── (13/12/2026)
+    #   Separado, depois do auditor, e só corta. Ver soul_variedade.
+    try:
+        import soul_variedade as _var
+        md, _cortes_voz = _var.passe_de_voz(md)
+        if _cortes_voz:
+            _dia.anotar("Passe de voz", "%d corte(s): %s" % (
+                len(_cortes_voz), "; ".join(_cortes_voz[:4])), "nota")
+    except Exception:
+        _cortes_voz = []
     meta = _redes(tema, res["titulo"], md, llm, regra)
     cortes_redes = _sa.filtrar_redes(meta, md)
     meta["title"] = str(meta.get("title") or res["titulo"] or tema).strip()
     meta["article_markdown"] = md
     artigo = _gerar_artigo_unico(tema, llm, urls_fontes, obj_pronto=meta,
                                  fontes_prontas=fontes)
-    artigo["cortes"] = list(artigo.get("cortes") or []) + cortes_redes
+    artigo["cortes"] = list(artigo.get("cortes") or []) + cortes_redes + _cortes_voz
+    artigo["fontes_coletadas"] = [{"titulo": f.get("titulo"), "url": f.get("url")} for f in coletadas]
+    artigo["selecao_editorial"] = selecao
     artigo["antialucinacao"] = res["relatorio"]
     if not res["aprovado"]:
         # Erro crítico depois de 2 correções: vira rascunho MARCADO, com o
